@@ -1,0 +1,19 @@
+=== Performant Media Replace ===
+Tags: replace media, replace image, media library, update file, thumbnails
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Replace a file in the Media Library and keep its address. Thumbnails are rebuilt, caches are cleared, and the old file can be restored.
+
+== Description ==
+
+Performant Media Replace is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.
