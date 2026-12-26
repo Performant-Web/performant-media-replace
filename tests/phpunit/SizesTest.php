@@ -7,6 +7,7 @@
 
 namespace Performant\MediaReplace\Tests;
 
+use Performant\MediaReplace\Sizes\OldNames;
 use Performant\MediaReplace\Sizes\Regenerator;
 use WP_UnitTestCase;
 
@@ -112,5 +113,102 @@ class SizesTest extends WP_UnitTestCase {
 		);
 
 		$this->assertContains( dirname( $meta['file'] ) . '/before-edit.jpg', Regenerator::generated_files( $id ) );
+	}
+
+	/**
+	 * Replace the original's bytes and make new metadata, returning the old metadata.
+	 *
+	 * @param int $id Attachment ID.
+	 * @param int $w  New width.
+	 * @param int $h  New height.
+	 * @return array{0:array,1:array} Old and new metadata.
+	 */
+	private function replace_bytes( int $id, int $w, int $h ): array {
+		$old  = wp_get_attachment_metadata( $id );
+		$path = Regenerator::original_path( $id );
+		copy( $this->jpeg( $w, $h ), $path );
+		$new = Regenerator::generate( $id, $path );
+		$this->assertIsArray( $new );
+		return array( $old, $new );
+	}
+
+	public function test_old_thumbnail_name_is_written_from_the_new_image(): void {
+		add_filter( 'big_image_size_threshold', '__return_false' );
+		$id   = $this->attachment( 3000, 2000 );
+		$pair = $this->replace_bytes( $id, 3000, 2250 );
+		$old  = $pair[0];
+		$new  = $pair[1];
+		$dir  = dirname( $old['file'] );
+		$this->assertNotSame( $old['sizes']['medium']['file'], $new['sizes']['medium']['file'] );
+		$target = $this->uploads_file( $dir . '/' . $old['sizes']['medium']['file'] );
+		wp_delete_file( $target );
+
+		$written = OldNames::write( $id, $old, $new );
+
+		$this->assertIsArray( $written );
+		$this->assertContains( $dir . '/' . $old['sizes']['medium']['file'], $written );
+		$this->assertSame( array( $old['sizes']['medium']['width'], $old['sizes']['medium']['height'] ), array_slice( getimagesize( $target ), 0, 2 ) );
+		$this->assertContains( $dir . '/' . $old['sizes']['medium']['file'], get_post_meta( $id, '_perfreplace_old_names', true ) );
+	}
+
+	public function test_old_scaled_name_is_kept_when_new_image_is_small(): void {
+		add_filter(
+			'big_image_size_threshold',
+			static function () {
+				return 1000;
+			}
+		);
+		$id   = $this->attachment( 3000, 2000 );
+		$url  = wp_get_attachment_url( $id );
+		$pair = $this->replace_bytes( $id, 800, 600 );
+		$old  = $pair[0];
+		$new  = $pair[1];
+		$this->assertArrayNotHasKey( 'original_image', $new );
+		$scaled = $this->uploads_file( $old['file'] );
+		wp_delete_file( $scaled );
+
+		$written = OldNames::write( $id, $old, $new );
+
+		$this->assertContains( $old['file'], $written );
+		$this->assertFileEquals( $this->uploads_file( $new['file'] ), $scaled );
+		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertContains( $old['file'], get_post_meta( $id, '_perfreplace_old_names', true ) );
+	}
+
+	public function test_a_file_that_is_not_ours_is_not_overwritten(): void {
+		add_filter( 'big_image_size_threshold', '__return_false' );
+		$id       = $this->attachment( 3000, 2000 );
+		$pair     = $this->replace_bytes( $id, 3000, 2250 );
+		$old      = $pair[0];
+		$new      = $pair[1];
+		$relative = dirname( $old['file'] ) . '/' . $old['sizes']['medium']['file'];
+		$target   = $this->uploads_file( $relative );
+		file_put_contents( $target, 'someone else' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$before = md5_file( $target );
+
+		$written = OldNames::write( $id, $old, $new );
+
+		$this->assertSame( $before, md5_file( $target ) );
+		$this->assertNotContains( $relative, $written );
+		$this->assertNotContains( $relative, (array) get_post_meta( $id, '_perfreplace_old_names', true ) );
+	}
+
+	public function test_delete_for_attachment_removes_recorded_files_and_keeps_current_sizes(): void {
+		add_filter( 'big_image_size_threshold', '__return_false' );
+		$id   = $this->attachment( 3000, 2000 );
+		$pair = $this->replace_bytes( $id, 3000, 2250 );
+		$old  = $pair[0];
+		$new  = $pair[1];
+		wp_delete_file( $this->uploads_file( dirname( $old['file'] ) . '/' . $old['sizes']['medium']['file'] ) );
+		$written = OldNames::write( $id, $old, $new );
+		$this->assertNotEmpty( $written );
+
+		OldNames::delete_for_attachment( $id );
+
+		foreach ( $written as $relative ) {
+			$this->assertFileDoesNotExist( $this->uploads_file( $relative ) );
+		}
+		$this->assertSame( '', get_post_meta( $id, '_perfreplace_old_names', true ) );
+		$this->assertFileExists( $this->uploads_file( dirname( $new['file'] ) . '/' . $new['sizes']['medium']['file'] ) );
 	}
 }
