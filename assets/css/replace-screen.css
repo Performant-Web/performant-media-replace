@@ -1,0 +1,7 @@
+#perfreplace-app .perfreplace-columns { display: flex; gap: 24px; flex-wrap: wrap; margin: 12px 0; }
+#perfreplace-app .perfreplace-column { flex: 1 1 240px; max-width: 420px; }
+#perfreplace-app .perfreplace-column img { max-width: 100%; height: auto; border: 1px solid #c3c4c7; }
+#perfreplace-app progress { width: 100%; max-width: 420px; }
+#perfreplace-app .spinner { float: none; vertical-align: middle; margin: 0 4px 0 0; }
+#perfreplace-app .perfreplace-confirm { margin: 12px 0; }
+#perfreplace-app .perfreplace-actions .button { margin-right: 8px; }

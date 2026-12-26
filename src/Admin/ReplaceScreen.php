@@ -7,6 +7,7 @@
 
 namespace Performant\MediaReplace\Admin;
 
+use Performant\MediaReplace\Api;
 use Performant\MediaReplace\Replace\Journal;
 use Performant\MediaReplace\Replace\Validator;
 use Performant\MediaReplace\Versions\Store;
@@ -36,6 +37,7 @@ final class ReplaceScreen {
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
 		add_action( 'admin_head', array( self::class, 'hide_menu_item' ) );
 		add_action( 'load-media_page_' . Links::SCREEN, array( self::class, 'load' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 	}
 
 	/**
@@ -92,6 +94,37 @@ final class ReplaceScreen {
 			'running'   => Journal::exists( $id ),
 			'refusal'   => is_wp_error( $verdict ) ? $verdict : null,
 		);
+	}
+
+	/**
+	 * Our script and style, on this screen only (SPEC §10).
+	 *
+	 * @param string $hook_suffix The admin page's hook suffix.
+	 */
+	public static function enqueue( $hook_suffix ): void {
+		$id = self::$state['id'];
+		if ( 'media_page_' . Links::SCREEN !== $hook_suffix || $id < 1 || self::$state['running'] || self::$state['refusal'] instanceof WP_Error ) {
+			return;
+		}
+		$url = plugins_url( 'assets/', PERFREPLACE_FILE );
+		wp_enqueue_style( 'perfreplace-screen', $url . 'css/replace-screen.css', array(), PERFREPLACE_VERSION );
+		wp_enqueue_script( 'perfreplace-screen', $url . 'js/replace-screen.js', array( 'wp-api-fetch', 'wp-i18n' ), PERFREPLACE_VERSION, true );
+		wp_set_script_translations( 'perfreplace-screen', 'performant-media-replace' );
+		$previous = Store::get( $id );
+		$data     = array(
+			'id'          => $id,
+			'route'       => '/' . Api::NAMESPACE . '/attachments/' . $id,
+			'stageUrl'    => rest_url( Api::NAMESPACE . '/attachments/' . $id . '/stage' ),
+			'nonce'       => wp_create_nonce( 'wp_rest' ),
+			'accept'      => (string) get_post_mime_type( $id ),
+			'maxBytes'    => (int) wp_max_upload_size(),
+			'hasPrevious' => null !== $previous,
+		);
+		if ( null !== $previous ) {
+			$data['previousName']  = wp_basename( (string) ( $previous['attached_file'] ?? '' ) );
+			$data['previousBytes'] = (int) ( $previous['bytes'] ?? 0 );
+		}
+		wp_add_inline_script( 'perfreplace-screen', 'window.perfreplaceScreen = ' . wp_json_encode( $data ) . ';', 'before' );
 	}
 
 	/**
@@ -208,10 +241,11 @@ final class ReplaceScreen {
 	}
 
 	/**
-	 * The file input. Disabled until the upload route exists.
+	 * The file input; the script builds the rest of the flow in the app box.
 	 */
 	private static function chooser(): void {
 		echo '<p><label for="perfreplace-file">' . esc_html__( 'Choose the new file', 'performant-media-replace' ) . '</label><br>';
-		echo '<input type="file" id="perfreplace-file" name="perfreplace_file" disabled></p>';
+		echo '<input type="file" id="perfreplace-file" name="perfreplace_file" accept="' . esc_attr( (string) get_post_mime_type( self::$state['id'] ) ) . '"></p>';
+		echo '<div id="perfreplace-app" aria-live="polite"></div>';
 	}
 }

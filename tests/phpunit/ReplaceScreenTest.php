@@ -10,6 +10,7 @@ namespace Performant\MediaReplace\Tests;
 use Exception;
 use Performant\MediaReplace\Admin\ReplaceScreen;
 use Performant\MediaReplace\Replace\Journal;
+use Performant\MediaReplace\Versions\Store;
 use WP_UnitTestCase;
 
 /**
@@ -29,6 +30,8 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 			wp_delete_file( $file );
 		}
 		$_GET = array();
+		wp_dequeue_script( 'perfreplace-screen' );
+		wp_dequeue_style( 'perfreplace-screen' );
 		parent::tear_down();
 	}
 
@@ -166,5 +169,46 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		foreach ( array_merge( wp_scripts()->queue, wp_styles()->queue ) as $handle ) {
 			$this->assertStringStartsNotWith( 'perfreplace', $handle );
 		}
+	}
+
+	public function test_the_screen_enqueues_its_script_with_the_inline_data() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = $this->attachment( get_current_user_id() );
+		$this->open( $id );
+
+		ReplaceScreen::enqueue( 'media_page_performant-media-replace' );
+
+		$this->assertTrue( wp_script_is( 'perfreplace-screen', 'enqueued' ) );
+		$inline = implode( '', (array) wp_scripts()->get_data( 'perfreplace-screen', 'before' ) );
+		$this->assertStringContainsString( '"route":"\/performant-media-replace\/v1\/attachments\/' . $id . '"', $inline );
+		$this->assertStringContainsString( '"accept":"image\/jpeg"', $inline );
+		$this->assertStringContainsString( '"nonce":"', $inline );
+		$this->assertStringContainsString( '"hasPrevious":false', $inline );
+	}
+
+	public function test_has_previous_is_true_when_a_previous_file_exists() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = $this->attachment( get_current_user_id() );
+		update_post_meta(
+			$id,
+			Store::META_KEY,
+			array(
+				'attached_file' => 'old.jpg',
+				'bytes'         => 10,
+				'replaced'      => time(),
+			)
+		);
+		$this->open( $id );
+
+		ReplaceScreen::enqueue( 'media_page_performant-media-replace' );
+
+		$this->assertStringContainsString( '"hasPrevious":true', implode( '', (array) wp_scripts()->get_data( 'perfreplace-screen', 'before' ) ) );
+	}
+
+	public function test_other_screens_enqueue_nothing() {
+		ReplaceScreen::enqueue( 'upload.php' );
+
+		$this->assertFalse( wp_script_is( 'perfreplace-screen', 'enqueued' ) );
+		$this->assertFalse( wp_style_is( 'perfreplace-screen', 'enqueued' ) );
 	}
 }
