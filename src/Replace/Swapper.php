@@ -62,6 +62,22 @@ final class Swapper {
 		if ( null !== $previous && ! $discard_older ) {
 			return self::confirm_error( $previous );
 		}
+		return self::transact( $id, $source_path, $discard_older, $clear_page_caches, 'replace' );
+	}
+
+	/**
+	 * Run the steps with rollback on failure, then notify. The Restorer's entry (permissions already checked).
+	 *
+	 * @internal
+	 *
+	 * @param positive-int $id                Attachment ID.
+	 * @param string       $source_path       Absolute path of the source file.
+	 * @param bool         $discard_older     Delete the older previous folder.
+	 * @param bool         $clear_page_caches Whether to purge the supported page caches.
+	 * @param string       $context           'replace' or 'restore'.
+	 * @return array{old:array<string,mixed>,new:array<string,mixed>,caches:string[]}|WP_Error
+	 */
+	public static function transact( int $id, string $source_path, bool $discard_older, bool $clear_page_caches, string $context ) {
 		$names_before = get_post_meta( $id, OldNames::META_KEY, true );
 		register_shutdown_function(
 			static function () use ( $id ): void {
@@ -84,7 +100,7 @@ final class Swapper {
 			}
 			return self::failure( $result );
 		}
-		$result['caches'] = Notifier::notify( $id, $result['old'], $result['new'], 'replace', $clear_page_caches );
+		$result['caches'] = Notifier::notify( $id, $result['old'], $result['new'], $context, $clear_page_caches );
 		return $result;
 	}
 
