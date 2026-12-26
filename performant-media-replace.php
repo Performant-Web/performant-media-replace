@@ -35,4 +35,7 @@ if ( ! Performant\MediaReplace\Requirements::are_met( PHP_VERSION, get_bloginfo(
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\MediaReplace\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( 'Performant\\MediaReplace\\Lifecycle', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'Performant\\MediaReplace\\Lifecycle', 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\MediaReplace\Plugin::class, 'boot' ) );
