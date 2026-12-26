@@ -183,7 +183,7 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '"route":"\/performant-media-replace\/v1\/attachments\/' . $id . '"', $inline );
 		$this->assertStringContainsString( '"accept":"image\/jpeg"', $inline );
 		$this->assertStringContainsString( '"nonce":"', $inline );
-		$this->assertStringContainsString( '"hasPrevious":false', $inline );
+		$this->assertStringContainsString( '"previous":null', $inline );
 	}
 
 	public function test_has_previous_is_true_when_a_previous_file_exists() {
@@ -202,7 +202,29 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 
 		ReplaceScreen::enqueue( 'media_page_performant-media-replace' );
 
-		$this->assertStringContainsString( '"hasPrevious":true', implode( '', (array) wp_scripts()->get_data( 'perfreplace-screen', 'before' ) ) );
+		$this->assertStringContainsString( '"previous":{"name":"old.jpg","bytes":10}', implode( '', (array) wp_scripts()->get_data( 'perfreplace-screen', 'before' ) ) );
+	}
+
+	public function test_the_buttons_are_printed_only_when_there_is_a_previous_file() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = $this->attachment( get_current_user_id() );
+
+		$without = $this->open( $id );
+		update_post_meta(
+			$id,
+			Store::META_KEY,
+			array(
+				'attached_file' => 'old.jpg',
+				'bytes'         => 10,
+				'replaced'      => time(),
+			)
+		);
+		$with = $this->open( $id );
+
+		$this->assertStringNotContainsString( 'Restore previous file', $without['html'] );
+		$this->assertStringNotContainsString( 'Discard previous file', $without['html'] );
+		$this->assertStringContainsString( 'Restore previous file', $with['html'] );
+		$this->assertStringContainsString( 'Discard previous file', $with['html'] );
 	}
 
 	public function test_other_screens_enqueue_nothing() {
