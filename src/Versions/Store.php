@@ -118,20 +118,36 @@ final class Store {
 		if ( wp_basename( (string) ( $record['attached_file'] ?? '' ) ) !== $confirm ) {
 			return new WP_Error( 'perfreplace_confirm', __( 'Type the file name to confirm.', 'performant-media-replace' ), array( 'status' => 400 ) );
 		}
-		self::delete_for_attachment( $attachment_id );
+		$path = self::folder_path( $attachment_id );
+		if ( null !== $path && ! self::remove_tree( $path ) ) {
+			// Keep the record so the owner can try again; re-saving makes `bytes` count what is left.
+			self::save( $attachment_id, $record );
+			return new WP_Error( 'perfreplace_discard_failed', __( 'The previous file could not be deleted. Check that the uploads folder is writable, then try again.', 'performant-media-replace' ), array( 'status' => 500 ) );
+		}
+		self::forget( $attachment_id );
 		return true;
 	}
 
 	/**
 	 * Remove the folder and record when the attachment is deleted (deleting it is the confirmation).
+	 * The record goes even when a file stayed behind; the return value says whether the folder is gone.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return bool True when there was no folder or it was removed fully.
+	 */
+	public static function delete_for_attachment( int $attachment_id ): bool {
+		$path    = self::folder_path( $attachment_id );
+		$removed = null === $path || self::remove_tree( $path );
+		self::forget( $attachment_id );
+		return $removed;
+	}
+
+	/**
+	 * Drop the attachment's previous-file record.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
-	public static function delete_for_attachment( int $attachment_id ): void {
-		$path = self::folder_path( $attachment_id );
-		if ( null !== $path ) {
-			self::remove_tree( $path );
-		}
+	private static function forget( int $attachment_id ): void {
 		if ( $attachment_id > 0 ) {
 			delete_post_meta( $attachment_id, self::META_KEY );
 		}
@@ -188,20 +204,38 @@ final class Store {
 	}
 
 	/**
-	 * Delete a folder and everything in it. The caller has checked the path.
+	 * Delete a folder and everything in it. The caller has checked the path. Keeps going after a
+	 * failure so that as much as possible is removed, and reports whether the folder is gone.
+	 *
+	 * @param string $path Absolute folder path.
+	 * @return bool True when nothing is left on disk.
+	 */
+	private static function remove_tree( string $path ): bool {
+		$items   = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::CHILD_FIRST );
+		$removed = true;
+		foreach ( $items as $item ) {
+			if ( $item->isDir() && ! $item->isLink() ) {
+				$removed = self::remove_dir( $item->getPathname() ) && $removed;
+			} else {
+				wp_delete_file( $item->getPathname() );
+				$removed = $removed && ! file_exists( $item->getPathname() );
+			}
+		}
+		return self::remove_dir( $path ) && $removed;
+	}
+
+	/**
+	 * Remove one folder if it is empty. Checking first keeps a folder that still holds a file from
+	 * raising a PHP warning; the caller reports the failure instead.
 	 *
 	 * @param string $path Absolute folder path.
 	 */
-	private static function remove_tree( string $path ): void {
-		$items = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::CHILD_FIRST );
-		foreach ( $items as $item ) {
-			if ( $item->isDir() && ! $item->isLink() ) {
-				rmdir( $item->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Our own folder.
-			} else {
-				wp_delete_file( $item->getPathname() );
-			}
+	private static function remove_dir( string $path ): bool {
+		$entries = scandir( $path );
+		if ( false === $entries || count( $entries ) > 2 ) {
+			return false;
 		}
-		rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Our own folder.
+		return rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Our own folder.
 	}
 
 	/**
