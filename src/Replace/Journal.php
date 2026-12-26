@@ -190,11 +190,9 @@ final class Journal {
 	 * @return int How many were recovered.
 	 */
 	public static function recover_stale( int $limit = 20 ): int {
-		global $wpdb;
-		$ids       = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s ORDER BY post_id ASC", self::META_KEY ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Daily, rare, and needs every journal.
 		$recovered = 0;
 		$tried     = 0;
-		foreach ( $ids as $id ) {
+		foreach ( self::journal_ids() as $id ) {
 			if ( $tried >= $limit ) {
 				break;
 			}
@@ -208,6 +206,33 @@ final class Journal {
 			}
 		}
 		return $recovered;
+	}
+
+	/**
+	 * Uninstall: roll back every journal on the site, whatever its age, lowest attachment IDs first,
+	 * so an interrupted swap's original is back at its address before our folder goes (Must never 1).
+	 *
+	 * @return int How many journals are left because a step could not be undone (0 when all are back).
+	 */
+	public static function recover_all(): int {
+		$left = 0;
+		foreach ( self::journal_ids() as $id ) {
+			wp_cache_delete( $id, 'post_meta' );
+			self::rollback( $id );
+			$left += self::exists( $id ) ? 1 : 0;
+		}
+		return $left;
+	}
+
+	/**
+	 * IDs of the attachments with a journal, ascending.
+	 *
+	 * @return int[]
+	 */
+	private static function journal_ids(): array {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s ORDER BY post_id ASC", self::META_KEY ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Daily or at uninstall, and needs every journal.
+		return array_map( 'intval', $ids );
 	}
 
 	/**
