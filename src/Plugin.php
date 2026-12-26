@@ -28,6 +28,11 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// Admin screens only: nothing of ours is hooked on the front end (SPEC §10).
+		if ( is_admin() ) {
+			Admin\Links::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

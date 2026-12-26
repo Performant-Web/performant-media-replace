@@ -17,3 +17,4 @@ Performant Media Replace is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* A "Replace file" link in the Media list, the grid's details and the attachment edit screen, for users who may replace that file.
