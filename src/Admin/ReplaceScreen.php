@@ -112,18 +112,17 @@ final class ReplaceScreen {
 		wp_set_script_translations( 'perfreplace-screen', 'performant-media-replace' );
 		$previous = Store::get( $id );
 		$data     = array(
-			'id'          => $id,
-			'route'       => '/' . Api::NAMESPACE . '/attachments/' . $id,
-			'stageUrl'    => rest_url( Api::NAMESPACE . '/attachments/' . $id . '/stage' ),
-			'nonce'       => wp_create_nonce( 'wp_rest' ),
-			'accept'      => (string) get_post_mime_type( $id ),
-			'maxBytes'    => (int) wp_max_upload_size(),
-			'hasPrevious' => null !== $previous,
+			'id'       => $id,
+			'route'    => '/' . Api::NAMESPACE . '/attachments/' . $id,
+			'stageUrl' => rest_url( Api::NAMESPACE . '/attachments/' . $id . '/stage' ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'accept'   => (string) get_post_mime_type( $id ),
+			'maxBytes' => (int) wp_max_upload_size(),
+			'previous' => null === $previous ? null : array(
+				'name'  => wp_basename( (string) ( $previous['attached_file'] ?? '' ) ),
+				'bytes' => (int) ( $previous['bytes'] ?? 0 ),
+			),
 		);
-		if ( null !== $previous ) {
-			$data['previousName']  = wp_basename( (string) ( $previous['attached_file'] ?? '' ) );
-			$data['previousBytes'] = (int) ( $previous['bytes'] ?? 0 );
-		}
 		wp_add_inline_script( 'perfreplace-screen', 'window.perfreplaceScreen = ' . wp_json_encode( $data ) . ';', 'before' );
 	}
 
@@ -215,15 +214,25 @@ final class ReplaceScreen {
 	}
 
 	/**
-	 * The previous file, when there is one. Restore and discard come later.
+	 * The previous file with its restore and discard buttons, when there is one. The box is always printed so the script can fill it after a replace.
 	 *
 	 * @param int $id Attachment ID.
 	 */
 	private static function previous_file( int $id ): void {
+		echo '<div id="perfreplace-previous">';
 		$record = Store::get( $id );
-		if ( null === $record ) {
-			return;
+		if ( null !== $record ) {
+			self::previous_line( $record );
 		}
+		echo '</div>';
+	}
+
+	/**
+	 * The "Previous file" line and its two buttons.
+	 *
+	 * @param array<string,mixed> $record The Store record.
+	 */
+	private static function previous_line( array $record ): void {
 		$name = basename( (string) ( $record['attached_file'] ?? '' ) );
 		$when = isset( $record['replaced'] ) ? wp_date( get_option( 'date_format' ), (int) $record['replaced'] ) : '';
 		printf(
@@ -238,6 +247,12 @@ final class ReplaceScreen {
 				)
 			)
 		);
+		if ( self::$state['running'] || self::$state['refusal'] instanceof WP_Error ) {
+			return;
+		}
+		echo '<p class="perfreplace-previous-actions">';
+		echo '<button type="button" class="button perfreplace-restore">' . esc_html__( 'Restore previous file', 'performant-media-replace' ) . '</button> ';
+		echo '<button type="button" class="button perfreplace-discard">' . esc_html__( 'Discard previous file', 'performant-media-replace' ) . '</button></p>';
 	}
 
 	/**
