@@ -5,7 +5,7 @@ import { submitLoginForm } from './login';
 // The org pain suite's main flow (QUALITY §3): log in and edit a page in the block editor. The PR that
 // adds the plugin's screen sets OUR_SCREEN to its path (Media → Replace file, §9), and the flow opens it too.
 export const PLUGIN = 'performant-media-replace/performant-media-replace';
-export const OUR_SCREEN: string | null = null;
+export const OUR_SCREEN: string | null = null; // Needs an attachment ID and a nonce: tests/e2e/replace.spec.ts opens it from the list.
 
 type Fixtures = { browser: Browser; page: Page; admin: Admin; editor: Editor; requestUtils: RequestUtils };
 

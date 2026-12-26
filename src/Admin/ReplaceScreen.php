@@ -1,0 +1,216 @@
+<?php
+/**
+ * The replace screen: its shell and the states that need no upload (SPEC §9 #2, F1, F2, F5).
+ *
+ * @package Performant\MediaReplace
+ */
+
+namespace Performant\MediaReplace\Admin;
+
+use Performant\MediaReplace\Replace\Journal;
+use Performant\MediaReplace\Replace\Validator;
+use Performant\MediaReplace\Versions\Store;
+use WP_Error;
+
+/**
+ * A hidden page under Media (no menu item), reached from the three links. Loads nothing on other screens.
+ */
+final class ReplaceScreen {
+
+	/**
+	 * What the load step decided for this request.
+	 *
+	 * @var array{id:int,recovered:bool,running:bool,refusal:?WP_Error}
+	 */
+	private static array $state = array(
+		'id'        => 0,
+		'recovered' => false,
+		'running'   => false,
+		'refusal'   => null,
+	);
+
+	/**
+	 * Hook the page. Called from Plugin::boot() on admin requests only.
+	 */
+	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'add_page' ) );
+		add_action( 'admin_head', array( self::class, 'hide_menu_item' ) );
+		add_action( 'load-media_page_' . Links::SCREEN, array( self::class, 'load' ) );
+	}
+
+	/**
+	 * Register the page under Media. It is removed from the menu on admin_head, so it stays reachable by URL.
+	 */
+	public static function add_page(): void {
+		add_submenu_page(
+			'upload.php',
+			__( 'Replace file', 'performant-media-replace' ),
+			__( 'Replace file', 'performant-media-replace' ),
+			'upload_files',
+			Links::SCREEN,
+			array( self::class, 'render' )
+		);
+	}
+
+	/**
+	 * Take the page out of the menu (SPEC §9: no menu item).
+	 */
+	public static function hide_menu_item(): void {
+		remove_submenu_page( 'upload.php', Links::SCREEN );
+	}
+
+	/**
+	 * Checks in the order SPEC §9 fixes: the attachment, the nonce, the Validator, then recovery.
+	 */
+	public static function load(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The nonce is checked below, once the ID is known.
+		$id = isset( $_GET['attachment'] ) ? sanitize_text_field( wp_unslash( $_GET['attachment'] ) ) : '';
+		if ( ! ctype_digit( $id ) || (int) $id < 1 ) {
+			self::die_with( __( 'This file no longer exists.', 'performant-media-replace' ), 404 );
+		}
+		$id = (int) $id;
+
+		check_admin_referer( 'perfreplace_screen_' . $id );
+
+		$verdict = Validator::check_attachment( $id );
+		if ( is_wp_error( $verdict ) ) {
+			$status = (int) ( $verdict->get_error_data()['status'] ?? 403 );
+			if ( in_array( $verdict->get_error_code(), array( 'perfreplace_forbidden', 'perfreplace_not_found' ), true ) ) {
+				self::die_with( $verdict->get_error_message(), $status );
+			}
+		}
+
+		Journal::recover_if_interrupted( $id );
+		$recovered = (bool) get_post_meta( $id, Journal::RECOVERED_KEY, true );
+		if ( $recovered && $id > 0 ) {
+			delete_post_meta( $id, Journal::RECOVERED_KEY );
+		}
+
+		self::$state = array(
+			'id'        => $id,
+			'recovered' => $recovered,
+			'running'   => Journal::exists( $id ),
+			'refusal'   => is_wp_error( $verdict ) ? $verdict : null,
+		);
+	}
+
+	/**
+	 * Print the page.
+	 */
+	public static function render(): void {
+		$id = self::$state['id'];
+		if ( $id < 1 ) {
+			return;
+		}
+		echo '<div class="wrap"><h1>' . esc_html__( 'Replace file', 'performant-media-replace' ) . '</h1>';
+		if ( self::$state['recovered'] ) {
+			self::notice( __( 'The last replace did not finish. The original was put back.', 'performant-media-replace' ), 'warning' );
+		}
+		self::current_file( $id );
+		self::previous_file( $id );
+		if ( self::$state['running'] ) {
+			self::notice( __( 'A replace of this file is already running.', 'performant-media-replace' ), 'info' );
+		} elseif ( self::$state['refusal'] instanceof WP_Error ) {
+			self::refusal( self::$state['refusal'] );
+		} else {
+			self::chooser();
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * End the request with a message and a status.
+	 *
+	 * @param string $message Message.
+	 * @param int    $status  HTTP status.
+	 */
+	private static function die_with( string $message, int $status ): void {
+		wp_die( esc_html( $message ), esc_html( $message ), array( 'response' => (int) $status ) );
+	}
+
+	/**
+	 * A native notice box, on our screen only.
+	 *
+	 * @param string $message Message.
+	 * @param string $type    warning, info or error.
+	 */
+	private static function notice( string $message, string $type ): void {
+		echo '<div class="notice notice-' . esc_attr( $type ) . ' inline"><p>' . esc_html( $message ) . '</p></div>';
+	}
+
+	/**
+	 * The refused state: the cause and a guide, no upload control.
+	 *
+	 * @param WP_Error $error What Validator::check_attachment() returned.
+	 */
+	private static function refusal( WP_Error $error ): void {
+		$guides = array(
+			'perfreplace_not_local'    => 'not-stored-on-this-server',
+			'perfreplace_not_writable' => 'uploads-folder-not-writable',
+		);
+		echo '<div class="notice notice-error inline"><p>' . esc_html( $error->get_error_message() );
+		$guide = $guides[ $error->get_error_code() ] ?? null;
+		if ( null !== $guide ) {
+			echo ' <a href="' . esc_url( 'https://performantweb.com/guides/media-replace/' . $guide . '/' ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-media-replace' ) . '</a>';
+		}
+		echo '</p></div>';
+	}
+
+	/**
+	 * The current file panel.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function current_file( int $id ): void {
+		$path  = get_attached_file( $id, true );
+		$meta  = wp_get_attachment_metadata( $id );
+		$thumb = wp_attachment_is_image( $id ) ? wp_get_attachment_image( $id, 'medium' ) : wp_get_attachment_image( $id, 'medium', true );
+
+		$facts = array( basename( (string) $path ) );
+		if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
+			$facts[] = (int) $meta['width'] . ' × ' . (int) $meta['height'];
+		}
+		if ( is_string( $path ) && is_file( $path ) ) {
+			$facts[] = (string) size_format( (int) filesize( $path ) );
+		}
+		$facts[] = (string) get_post_mime_type( $id );
+
+		echo '<h2>' . esc_html__( 'Current file', 'performant-media-replace' ) . '</h2><div class="perfreplace-current">';
+		echo wp_kses_post( $thumb );
+		echo '<p><strong>' . esc_html( array_shift( $facts ) ) . '</strong><br>' . esc_html( implode( ' · ', $facts ) ) . '</p></div>';
+	}
+
+	/**
+	 * The previous file, when there is one. Restore and discard come later.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function previous_file( int $id ): void {
+		$record = Store::get( $id );
+		if ( null === $record ) {
+			return;
+		}
+		$name = basename( (string) ( $record['attached_file'] ?? '' ) );
+		$when = isset( $record['replaced'] ) ? wp_date( get_option( 'date_format' ), (int) $record['replaced'] ) : '';
+		printf(
+			'<p class="perfreplace-previous">%s</p>',
+			esc_html(
+				sprintf(
+					/* translators: 1: file name, 2: size such as "1.2 MB", 3: date. */
+					__( 'Previous file: %1$s, %2$s, replaced %3$s', 'performant-media-replace' ),
+					$name,
+					(string) size_format( (int) ( $record['bytes'] ?? 0 ) ),
+					(string) $when
+				)
+			)
+		);
+	}
+
+	/**
+	 * The file input. Disabled until the upload route exists.
+	 */
+	private static function chooser(): void {
+		echo '<p><label for="perfreplace-file">' . esc_html__( 'Choose the new file', 'performant-media-replace' ) . '</label><br>';
+		echo '<input type="file" id="perfreplace-file" name="perfreplace_file" disabled></p>';
+	}
+}
