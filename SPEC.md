@@ -135,7 +135,7 @@ What v0.1 does, all of it free.
    - [ ] Given a second replace of the same attachment starts while one is running, then it is refused with "A replace of this file is already running."
 4. **F4 Restore or discard the previous file.**
    - [ ] Given an attachment with a previous file, when the owner chooses "Restore previous file" and confirms, then the previous file and its metadata are back at the same address, the sizes regenerated, and the replaced file becomes the previous file (so the restore can itself be undone).
-   - [ ] Given an attachment with a previous file, when the owner chooses "Discard previous file", then the confirmation names the file and its size, and only after it is the folder deleted and the meta removed.
+   - [ ] Given an attachment with a previous file, when the owner chooses "Discard previous file", then the confirmation names the file and its size, and only after it is the folder deleted and the meta removed. If a file in the folder cannot be deleted, the meta stays, `bytes` counts what is left, and the screen says the file could not be deleted (status 500) so the owner can try again.
    - [ ] Given an attachment with a previous file is deleted with `wp_delete_attachment`, then its previous-file folder and the extra files recorded in F3 are deleted too.
    - [ ] Given a user without `edit_post` on the attachment, then the restore and discard routes refuse the request.
 5. **F5 An interrupted replace never loses the original.**

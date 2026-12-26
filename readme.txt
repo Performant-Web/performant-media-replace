@@ -18,4 +18,5 @@ Performant Media Replace is in development and not yet released.
 = 0.1.0 =
 * In development.
 * A "Replace file" link in the Media list, the grid's details and the attachment edit screen, for users who may replace that file.
-* The replace screen opens from those links: it shows the current file, and says so when the file is not stored on this server, a replace is running, or the last one did not finish and the original was put back.
+* Discarding the previous file says so, and keeps its record, when a file in it cannot be deleted, so the owner can try again.
+* The replace screen opens from those links:it shows the current file, and says so when the file is not stored on this server, a replace is running, or the last one did not finish and the original was put back.

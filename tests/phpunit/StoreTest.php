@@ -21,6 +21,7 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		remove_filter( 'wp_delete_file', array( $this, 'keep_file' ) );
 		$this->clean_base();
 		parent::tear_down();
 	}
@@ -144,6 +145,46 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A file that stays on disk after removal is the failure. The wp_delete_file filter leaves
+	 * keep.jpg in place, so the test does not depend on file permissions (root ignores those).
+	 */
+	public function test_discard_keeps_the_record_when_a_file_cannot_be_removed() {
+		$id   = self::factory()->attachment->create();
+		$path = $this->folder_with_stuck_file( $id );
+		Store::save( $id, $this->record( $path ) );
+
+		$result = Store::discard( $id, 'photo.jpg' );
+		$this->assertWPError( $result );
+		$this->assertSame( 'perfreplace_discard_failed', $result->get_error_code() );
+		$this->assertSame( 500, $result->get_error_data()['status'] );
+		$this->assertDirectoryExists( $path );
+
+		$record = Store::get( $id );
+		$this->assertNotNull( $record );
+		$this->assertSame( (int) filesize( $path . '/locked/keep.jpg' ), $record['bytes'] );
+	}
+
+	public function test_delete_for_attachment_reports_false_when_a_file_stays() {
+		$id   = self::factory()->attachment->create();
+		$path = $this->folder_with_stuck_file( $id );
+		Store::save( $id, $this->record( $path ) );
+
+		$this->assertFalse( Store::delete_for_attachment( $id ) );
+		$this->assertDirectoryExists( $path );
+		$this->assertNull( Store::get( $id ) );
+	}
+
+	public function test_delete_for_attachment_reports_true_when_the_folder_is_removed() {
+		$id   = self::factory()->attachment->create();
+		$path = $this->folder_with_file( $id, 'photo.jpg', 'x' );
+		Store::save( $id, $this->record( $path ) );
+
+		$this->assertTrue( Store::delete_for_attachment( $id ) );
+		$this->assertDirectoryDoesNotExist( $path );
+		$this->assertNull( Store::get( $id ) );
+	}
+
+	/**
 	 * On multisite, the base folder is under the subsite's own uploads.
 	 *
 	 * @group ms-required
@@ -160,9 +201,33 @@ class StoreTest extends WP_UnitTestCase {
 		restore_current_blog();
 	}
 
+	/**
+	 * Leaves keep.jpg on disk when the store asks for it to be deleted (WordPress skips the
+	 * delete when the filter returns an empty value).
+	 *
+	 * @param string $file Absolute path the store asked to delete.
+	 * @return string
+	 */
+	public function keep_file( $file ) {
+		return 'keep.jpg' === basename( (string) $file ) ? '' : $file;
+	}
+
 	private function folder_with_file( int $id, string $name, string $content ): string {
 		$path = Store::create_folder( $id );
 		file_put_contents( $path . '/' . $name, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		return $path;
+	}
+
+	/**
+	 * A previous-file folder with a file that the store cannot delete (see keep_file()).
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private function folder_with_stuck_file( int $id ): string {
+		$path = $this->folder_with_file( $id, 'photo.jpg', 'x' );
+		wp_mkdir_p( $path . '/locked' );
+		file_put_contents( $path . '/locked/keep.jpg', 'abc' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		add_filter( 'wp_delete_file', array( $this, 'keep_file' ) );
 		return $path;
 	}
 
