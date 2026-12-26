@@ -7,6 +7,7 @@
 
 namespace Performant\MediaReplace\Replace;
 
+use Performant\MediaReplace\Cache\Notifier;
 use Performant\MediaReplace\Sizes\OldNames;
 use Performant\MediaReplace\Sizes\Regenerator;
 use Performant\MediaReplace\Versions\Store;
@@ -14,7 +15,7 @@ use Throwable;
 use WP_Error;
 
 /**
- * Writes only the attachment's own meta and files. Caches and the replaced action are the Notifier's (step 8).
+ * Writes only the attachment's own meta and files. Step 8 hands caches and the replaced action to the Notifier.
  */
 final class Swapper {
 
@@ -49,9 +50,10 @@ final class Swapper {
 	 * @param positive-int $id            Attachment ID.
 	 * @param string       $source_path   Absolute path of the staged file, inside uploads.
 	 * @param bool         $discard_older Whether the owner confirmed deleting the older previous file.
-	 * @return array{old:array<string,mixed>,new:array<string,mixed>}|WP_Error
+	 * @param bool         $clear_page_caches Whether to purge the supported page caches (step 8).
+	 * @return array{old:array<string,mixed>,new:array<string,mixed>,caches:string[]}|WP_Error
 	 */
-	public static function replace( int $id, string $source_path, bool $discard_older ) {
+	public static function replace( int $id, string $source_path, bool $discard_older, bool $clear_page_caches = true ) {
 		$ok = Validator::check_attachment( $id );
 		if ( is_wp_error( $ok ) ) {
 			return $ok;
@@ -82,6 +84,7 @@ final class Swapper {
 			}
 			return self::failure( $result );
 		}
+		$result['caches'] = Notifier::notify( $id, $result['old'], $result['new'], 'replace', $clear_page_caches );
 		return $result;
 	}
 

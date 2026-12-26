@@ -116,6 +116,24 @@ class SwapperTest extends SwapperTestCase {
 		$this->assertTrue( Journal::exists( $id ) );
 	}
 
+	public function test_replace_returns_caches_and_fires_action_once(): void {
+		$id    = $this->attachment();
+		$fired = 0;
+		add_action(
+			'perfreplace_replaced',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		add_filter( 'perfreplace_page_caches', '__return_empty_array' );
+		$result = Swapper::replace( $id, $this->staged( 1000, 750 ), false );
+		remove_all_filters( 'perfreplace_page_caches' );
+		remove_all_actions( 'perfreplace_replaced' );
+		$this->assertIsArray( $result );
+		$this->assertSame( array(), $result['caches'] );
+		$this->assertSame( 1, $fired );
+	}
+
 	public function test_query_budget(): void {
 		global $wpdb;
 		$id     = $this->attachment();
