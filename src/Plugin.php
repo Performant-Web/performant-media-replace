@@ -28,6 +28,9 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// REST requests are not admin requests; the routes are only built when REST boots (SPEC §10).
+		Api::register();
+
 		// Admin screens only: nothing of ours is hooked on the front end (SPEC §10).
 		if ( is_admin() ) {
 			Admin\Links::register();
