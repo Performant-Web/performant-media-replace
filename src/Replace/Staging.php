@@ -57,6 +57,7 @@ final class Staging {
 			return $dirs;
 		};
 		add_filter( 'upload_dir', $filter );
+		require_once ABSPATH . 'wp-admin/includes/file.php'; // Not loaded on REST requests.
 		$stored = wp_handle_upload(
 			$file,
 			array(

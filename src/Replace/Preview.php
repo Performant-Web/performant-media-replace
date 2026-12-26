@@ -124,6 +124,7 @@ final class Preview {
 	 * @return array{0:int,1:int}
 	 */
 	private static function oriented_dimensions( string $path, int $width, int $height ): array {
+		require_once ABSPATH . 'wp-admin/includes/image.php'; // Not loaded on REST requests.
 		$meta        = wp_read_image_metadata( $path );
 		$orientation = is_array( $meta ) ? (int) ( $meta['orientation'] ?? 1 ) : 1;
 		return ( $orientation >= 5 && $orientation <= 8 ) ? array( $height, $width ) : array( $width, $height );
