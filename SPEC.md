@@ -190,6 +190,7 @@ What v0.1 does, all of it free.
 | Previous-file record: folder name, old metadata, old attached file, MIME type, replaced time, total bytes | post meta `_perfreplace_previous` on the attachment | absent | Yes, unless "Keep data" is ticked |
 | Old names written in F3 | post meta `_perfreplace_old_names` (list of relative paths) | absent | The meta yes; the files stay, because pages use their addresses |
 | Swap journal (only while a swap runs) | post meta `_perfreplace_journal` | absent | Yes |
+| Last replace did not finish (set by a recovery, shown once, then deleted) | post meta `_perfreplace_recovered` (Unix time) | absent | Yes |
 | Staged uploads | folder `uploads/performant-media-replace/staging/`, deleted after 24 hours | empty | Yes |
 | Daily housekeeping | scheduled event `perfreplace_daily` | scheduled on activation | Yes (also unscheduled on deactivation) |
 | Plugin version, keep data | options `perfreplace_version`, `perfreplace_keep_data` (autoload off) | current, off | Yes |
