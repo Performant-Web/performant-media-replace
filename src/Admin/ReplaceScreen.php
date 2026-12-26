@@ -151,7 +151,8 @@ final class ReplaceScreen {
 		echo '<div class="notice notice-error inline"><p>' . esc_html( $error->get_error_message() );
 		$guide = $guides[ $error->get_error_code() ] ?? null;
 		if ( null !== $guide ) {
-			echo ' <a href="' . esc_url( 'https://performantweb.com/guides/media-replace/' . $guide . '/' ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-media-replace' ) . '</a>';
+			$link = 'https://performantweb.com/guides/media-replace/' . $guide . '/';
+			echo ' <a href="' . esc_url( $link ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-media-replace' ) . '</a>';
 		}
 		echo '</p></div>';
 	}
