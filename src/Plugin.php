@@ -31,6 +31,7 @@ final class Plugin {
 		// Admin screens only: nothing of ours is hooked on the front end (SPEC §10).
 		if ( is_admin() ) {
 			Admin\Links::register();
+			Admin\ReplaceScreen::register();
 		}
 
 		/**
