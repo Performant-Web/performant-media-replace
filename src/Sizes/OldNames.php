@@ -104,7 +104,9 @@ final class OldNames {
 	}
 
 	/**
-	 * Crop the new image to the old dimensions and save it under the old name.
+	 * Crop the new image to the old aspect ratio and save it at the old size under the old name.
+	 *
+	 * Uses crop() rather than resize(): resize() refuses to enlarge, and the new image is often smaller.
 	 *
 	 * @param string $source New original, absolute.
 	 * @param string $target Old file, absolute.
@@ -114,7 +116,7 @@ final class OldNames {
 	 */
 	private static function save_size( string $source, string $target, int $width, int $height ) {
 		$editor = wp_get_image_editor( $source );
-		$error  = is_wp_error( $editor ) ? $editor : $editor->resize( $width, $height, true );
+		$error  = is_wp_error( $editor ) ? $editor : self::crop_to_ratio( $editor, $width, $height );
 		$saved  = is_wp_error( $error ) ? $error : $editor->save( $target );
 		if ( is_wp_error( $saved ) ) {
 			return new WP_Error(
@@ -128,6 +130,29 @@ final class OldNames {
 			);
 		}
 		return true;
+	}
+
+	/**
+	 * Take the largest centred crop with the target's aspect ratio and scale it to the target size.
+	 *
+	 * @param \WP_Image_Editor $editor Editor on the new original.
+	 * @param int              $width  Target width.
+	 * @param int              $height Target height.
+	 * @return true|WP_Error
+	 */
+	private static function crop_to_ratio( $editor, int $width, int $height ) {
+		$size   = $editor->get_size();
+		$ratio  = $width / $height;
+		$crop_w = (int) $size['width'];
+		$crop_h = (int) $size['height'];
+		if ( $crop_w / $crop_h > $ratio ) {
+			$crop_w = (int) round( $crop_h * $ratio );
+		} else {
+			$crop_h = (int) round( $crop_w / $ratio );
+		}
+		$x = (int) floor( ( (int) $size['width'] - $crop_w ) / 2 );
+		$y = (int) floor( ( (int) $size['height'] - $crop_h ) / 2 );
+		return $editor->crop( $x, $y, $crop_w, $crop_h, $width, $height );
 	}
 
 	/**

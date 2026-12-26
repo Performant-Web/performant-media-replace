@@ -73,6 +73,41 @@ class SwapperTest extends SwapperTestCase {
 		$this->assertNotEmpty( get_post_meta( $id, '_perfreplace_old_names', true ) );
 	}
 
+	public function test_a_smaller_image_over_a_larger_one_still_writes_the_old_size_name(): void {
+		add_filter( 'big_image_size_threshold', '__return_false' );
+		$id    = $this->attachment( 1600, 1067 );
+		$old   = wp_get_attachment_metadata( $id );
+		$large = $old['sizes']['large'];
+		$this->assertSame( 1024, $large['width'] );
+		$relative = dirname( $old['file'] ) . '/' . $large['file'];
+		wp_delete_file( $this->path( $relative ) );
+
+		$result = Swapper::replace( $id, $this->staged( 800, 600 ), false );
+
+		$this->assertIsArray( $result );
+		$this->assertFileExists( $this->path( $relative ) );
+		$this->assertSame( array( 1024, 683 ), array_slice( getimagesize( $this->path( $relative ) ), 0, 2 ) );
+		$this->assertContains( $relative, get_post_meta( $id, '_perfreplace_old_names', true ) );
+	}
+
+	public function test_a_pdf_replaced_by_a_pdf_keeps_its_url_and_takes_the_new_bytes(): void {
+		$path = wp_upload_dir()['path'] . '/doc-' . wp_generate_password( 6, false ) . '.pdf';
+		file_put_contents( $path, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%% first\n%%EOF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id  = self::factory()->attachment->create_upload_object( $path );
+		$url = wp_get_attachment_url( $id );
+
+		wp_mkdir_p( Store::base_dir() . '/staging' );
+		$staged = Store::base_dir() . '/staging/' . wp_generate_password( 8, false ) . '.pdf';
+		file_put_contents( $staged, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%% second\n%%EOF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$newhash = md5_file( $staged );
+
+		$result = Swapper::replace( $id, $staged, false );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertSame( $newhash, md5_file( get_attached_file( $id ) ) );
+	}
+
 	public function test_core_editor_backups_are_moved_away(): void {
 		$id    = $this->attachment();
 		$dir   = dirname( get_attached_file( $id ) );

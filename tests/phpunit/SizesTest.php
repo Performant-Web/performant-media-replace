@@ -175,6 +175,26 @@ class SizesTest extends WP_UnitTestCase {
 		$this->assertContains( $old['file'], get_post_meta( $id, '_perfreplace_old_names', true ) );
 	}
 
+	public function test_old_size_name_is_written_when_the_new_image_is_smaller(): void {
+		add_filter( 'big_image_size_threshold', '__return_false' );
+		$id   = $this->attachment( 1600, 1067 );
+		$pair = $this->replace_bytes( $id, 800, 600 );
+		$old  = $pair[0];
+		$new  = $pair[1];
+		$this->assertSame( 1024, $old['sizes']['large']['width'] );
+		$relative = dirname( $old['file'] ) . '/' . $old['sizes']['large']['file'];
+		$target   = $this->uploads_file( $relative );
+		wp_delete_file( $target );
+
+		$written = OldNames::write( $id, $old, $new );
+
+		$this->assertIsArray( $written );
+		$this->assertContains( $relative, $written );
+		$this->assertFileExists( $target );
+		$this->assertSame( array( 1024, 683 ), array_slice( getimagesize( $target ), 0, 2 ) );
+		$this->assertContains( $relative, get_post_meta( $id, '_perfreplace_old_names', true ) );
+	}
+
 	public function test_a_file_that_is_not_ours_is_not_overwritten(): void {
 		add_filter( 'big_image_size_threshold', '__return_false' );
 		$id       = $this->attachment( 3000, 2000 );
