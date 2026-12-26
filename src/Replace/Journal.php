@@ -55,30 +55,47 @@ final class Journal {
 	 * @return int The step's index, or -1 when the step is refused (nothing is written).
 	 */
 	public static function log( int $attachment_id, string $op, ?string $from, string $to ): int {
+		return self::log_all( $attachment_id, array( array( $op, $from, $to ) ) );
+	}
+
+	/**
+	 * Write several steps in one write, before the caller runs them. All or none: one refused step refuses all.
+	 *
+	 * @param int                                           $attachment_id Attachment ID.
+	 * @param array<int,array{0:string,1:?string,2:string}> $steps         Each `[ op, from, to ]`.
+	 * @return int Index of the first step written, or -1 when refused (nothing is written).
+	 */
+	public static function log_all( int $attachment_id, array $steps ): int {
 		$journal = self::get( $attachment_id );
-		$paths   = array( $to );
-		if ( 'move' === $op ) {
-			$paths[] = (string) $from;
-		} else {
-			$from = null;
-		}
-		if ( null === $journal || ! in_array( $op, array( 'move', 'create' ), true ) ) {
+		if ( null === $journal || array() === $steps ) {
 			return -1;
 		}
-		foreach ( $paths as $path ) {
-			if ( null === self::resolve( $path ) ) {
+		$first = count( $journal['steps'] );
+		foreach ( $steps as list( $op, $from, $to ) ) {
+			$paths = array( $to );
+			if ( 'move' === $op ) {
+				$paths[] = (string) $from;
+			} else {
+				$from = null;
+			}
+			if ( ! in_array( $op, array( 'move', 'create' ), true ) ) {
 				return -1;
 			}
+			foreach ( $paths as $path ) {
+				if ( null === self::resolve( $path ) ) {
+					return -1;
+				}
+			}
+			$journal['steps'][] = array(
+				'op'   => $op,
+				'from' => $from,
+				'to'   => $to,
+				'done' => false,
+			);
 		}
-		$journal['steps'][] = array(
-			'op'   => $op,
-			'from' => $from,
-			'to'   => $to,
-			'done' => false,
-		);
 		$journal['updated'] = time();
 		update_post_meta( $attachment_id, self::META_KEY, $journal );
-		return count( $journal['steps'] ) - 1;
+		return $first;
 	}
 
 	/**

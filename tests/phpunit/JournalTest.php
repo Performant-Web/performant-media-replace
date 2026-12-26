@@ -157,6 +157,16 @@ class JournalTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_log_all_writes_every_step_at_once_or_none() {
+		$id = $this->attachment();
+		Journal::begin( $id, $this->saved() );
+		$this->assertSame( 0, Journal::log_all( $id, array( array( 'create', null, 'jr/a.jpg' ), array( 'move', 'jr/a.jpg', 'jr/b.jpg' ) ) ) );
+		$this->assertSame( 2, Journal::log( $id, 'create', null, 'jr/c.jpg' ) );
+		$this->assertSame( -1, Journal::log_all( $id, array( array( 'create', null, 'jr/d.jpg' ), array( 'create', null, '../x' ) ) ) );
+		$journal = get_post_meta( $id, Journal::META_KEY, true );
+		$this->assertCount( 3, $journal['steps'] );
+	}
+
 	public function test_step_outside_uploads_is_refused() {
 		$id = $this->attachment();
 		Journal::begin( $id, $this->saved() );
