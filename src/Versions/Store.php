@@ -143,6 +143,20 @@ final class Store {
 	}
 
 	/**
+	 * Uninstall: delete the whole base folder (every previous file and staged file). A symlinked base
+	 * is left: what it points to is not ours.
+	 *
+	 * @return bool True when the folder is gone (or was never there).
+	 */
+	public static function delete_base(): bool {
+		$base = self::base_dir();
+		if ( is_link( $base ) ) {
+			return false;
+		}
+		return ! is_dir( $base ) || self::remove_tree( $base );
+	}
+
+	/**
 	 * Drop the attachment's previous-file record.
 	 *
 	 * @param int $attachment_id Attachment ID.

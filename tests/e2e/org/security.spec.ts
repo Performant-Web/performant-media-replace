@@ -22,7 +22,8 @@ const REST: string[] = [
 	'/performant-media-replace/v1/attachments/(?P<id>\\d+)/status',
 ];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+const ADMIN_POST: string[] = [ 'admin_post_perfreplace_keep_data' ];
+const KEEP_DATA = 'perfreplace_keep_data';
 
 // Every method of every REST endpoint above: POST and DELETE share /stage. The query carries the
 // arguments WordPress requires before it runs the permission check (a missing one answers 400 first),
@@ -36,6 +37,15 @@ const REST_CALLS: { method: 'GET' | 'POST' | 'DELETE'; path: string; query: stri
 	{ method: 'POST', path: 'discard', query: 'confirm=x' },
 	{ method: 'GET', path: 'status', query: '' },
 ];
+
+// The "Keep data" form (SPEC §15 item 4) posts here; a refusal must leave the option as it was.
+function keepDataForm( nonce?: string ): Record< string, string > {
+	return { action: KEEP_DATA, perfreplace_keep_data: '1', ...( nonce === undefined ? {} : { _wpnonce: nonce } ) };
+}
+
+async function postKeepData( context: APIRequestContext, form: Record< string, string > ): Promise< APIResponse > {
+	return context.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0, failOnStatusCode: false } );
+}
 
 // A subscriber we create for the run; the administrator's session comes from the saved storage state.
 const RUN = Date.now();
@@ -79,6 +89,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 	let anonymousContext: APIRequestContext;
 	let hashBefore = '';
 	let previousBefore = '';
+	let keepBefore = '';
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		const baseURL = process.env.WP_BASE_URL || 'http://localhost:8889';
@@ -93,6 +104,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 		sourceUrl = media.source_url;
 		hashBefore = fileHash( await ( await adminContext.get( sourceUrl ) ).body() );
 		previousBefore = wpCli( `post meta get ${ attachmentId } _perfreplace_previous` ).trim();
+		keepBefore = wpCli( `option get ${ KEEP_DATA }` ).trim();
 
 		const subscriber = await requestUtils.rest( { method: 'POST', path: '/wp/v2/users', data: { ...SUBSCRIBER, roles: [ 'subscriber' ] } } ) as { id: number };
 		subscriberId = subscriber.id;
@@ -139,6 +151,19 @@ test.describe( 'Org pain suite: our entry points', () => {
 			expect( ( await wrong.json() ).code ).toBe( 'rest_cookie_invalid_nonce' );
 		} );
 	}
+
+	test( 'admin-post perfreplace_keep_data refuses anonymous, subscriber, and bad nonces', async () => {
+		// No nopriv handler: admin-post.php refuses a logged-out request before anything of ours runs.
+		expect( ( await postKeepData( anonymousContext, keepDataForm() ) ).status(), 'anonymous' ).toBe( 403 );
+
+		const subscriberNonce = ( ( await ( await subscriberContext.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ KEEP_DATA }` ) ).json() ) as Probe ).nonce;
+		expect( ( await postKeepData( subscriberContext, keepDataForm( subscriberNonce ) ) ).status(), 'subscriber with their own nonce' ).toBe( 403 );
+
+		expect( ( await postKeepData( adminContext, keepDataForm() ) ).status(), 'administrator, no nonce' ).toBe( 403 );
+		expect( ( await postKeepData( adminContext, keepDataForm( '0000000000' ) ) ).status(), 'administrator, wrong nonce' ).toBe( 403 );
+
+		expect( wpCli( `option get ${ KEEP_DATA }` ).trim(), KEEP_DATA ).toBe( keepBefore );
+	} );
 
 	test( 'the attachment is unchanged after every refusal', async () => {
 		const hashAfter = fileHash( await ( await adminContext.get( sourceUrl ) ).body() );

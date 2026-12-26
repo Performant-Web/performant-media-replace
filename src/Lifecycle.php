@@ -19,6 +19,10 @@ final class Lifecycle {
 
 	const DAILY_HOOK     = 'perfreplace_daily';
 	const VERSION_OPTION = 'perfreplace_version';
+	const KEEP_OPTION    = 'perfreplace_keep_data';
+
+	/** Our meta keys; uninstall deletes them (SPEC §9 data table). */
+	const META_KEYS = array( Store::META_KEY, OldNames::META_KEY, Journal::META_KEY, Journal::RECOVERED_KEY );
 
 	/**
 	 * Hook the events that are not activation or deactivation. Called from Plugin::boot().
@@ -26,6 +30,7 @@ final class Lifecycle {
 	public static function register(): void {
 		add_action( self::DAILY_HOOK, array( self::class, 'daily' ) );
 		add_action( 'delete_attachment', array( self::class, 'on_delete_attachment' ) );
+		add_action( 'admin_post_' . self::KEEP_OPTION, array( self::class, 'save_keep_data' ) );
 		// Network activation and new sites: each site schedules its own event (no loop at activation).
 		add_action( 'admin_init', array( self::class, 'ensure_scheduled' ) );
 	}
@@ -75,5 +80,45 @@ final class Lifecycle {
 		}
 		OldNames::delete_for_attachment( $id );
 		Store::delete_for_attachment( $id );
+	}
+
+	/**
+	 * Whether this site keeps our data when the plugin is deleted (SPEC §14).
+	 */
+	public static function keeps_data(): bool {
+		return '1' === get_option( self::KEEP_OPTION );
+	}
+
+	/**
+	 * The "Keep data" form on our screen (SPEC §15 item 4): nonce, then `delete_plugins`, then save and go back.
+	 */
+	public static function save_keep_data(): void {
+		check_admin_referer( self::KEEP_OPTION );
+		if ( ! current_user_can( 'delete_plugins' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-media-replace' ), '', array( 'response' => 403 ) );
+		}
+		$keep = isset( $_POST['perfreplace_keep_data'] ) ? '1' : '0';
+		update_option( self::KEEP_OPTION, $keep, false );
+		$back = wp_get_referer();
+		wp_safe_redirect( add_query_arg( 'perfreplace_saved', '1', false === $back ? admin_url( 'upload.php' ) : $back ) );
+		exit;
+	}
+
+	/**
+	 * Uninstall, for the current site (SPEC §14). Puts back every interrupted swap first; if one cannot be
+	 * put back, the site keeps everything, since its original is still in our folder (Must never 1).
+	 * The current file, its sizes and the old-name files are core's and the pages' and stay.
+	 */
+	public static function uninstall_site(): void {
+		if ( self::keeps_data() || Journal::recover_all() > 0 ) {
+			return;
+		}
+		Store::delete_base(); // A folder that cannot be fully deleted is left as it is.
+		foreach ( self::META_KEYS as $key ) {
+			delete_post_meta_by_key( $key );
+		}
+		delete_option( self::VERSION_OPTION );
+		delete_option( self::KEEP_OPTION );
+		wp_clear_scheduled_hook( self::DAILY_HOOK );
 	}
 }

@@ -8,6 +8,7 @@
 namespace Performant\MediaReplace\Admin;
 
 use Performant\MediaReplace\Api;
+use Performant\MediaReplace\Lifecycle;
 use Performant\MediaReplace\Replace\Journal;
 use Performant\MediaReplace\Replace\Validator;
 use Performant\MediaReplace\Versions\Store;
@@ -147,7 +148,29 @@ final class ReplaceScreen {
 		} else {
 			self::chooser();
 		}
+		self::plugin_data();
 		echo '</div>';
+	}
+
+	/**
+	 * The "Keep data" choice (SPEC §14, §15 item 4), for users who can delete plugins only.
+	 */
+	private static function plugin_data(): void {
+		if ( ! current_user_can( 'delete_plugins' ) ) {
+			return;
+		}
+		echo '<h2>' . esc_html__( 'Plugin data', 'performant-media-replace' ) . '</h2>';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the message after the redirect.
+		if ( isset( $_GET['perfreplace_saved'] ) ) {
+			echo '<div class="notice notice-success inline"><p>' . esc_html__( 'Saved.', 'performant-media-replace' ) . '</p></div>';
+		}
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="perfreplace-plugin-data">';
+		echo '<input type="hidden" name="action" value="' . esc_attr( Lifecycle::KEEP_OPTION ) . '">';
+		wp_nonce_field( Lifecycle::KEEP_OPTION );
+		echo '<p><label><input type="checkbox" name="perfreplace_keep_data" value="1"' . checked( Lifecycle::keeps_data(), true, false ) . '> ';
+		echo esc_html__( 'Keep previous files and records when the plugin is deleted', 'performant-media-replace' ) . '</label></p>';
+		submit_button( __( 'Save', 'performant-media-replace' ), 'secondary', 'submit', false );
+		echo '</form>';
 	}
 
 	/**
