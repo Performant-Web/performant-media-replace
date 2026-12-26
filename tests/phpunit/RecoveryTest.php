@@ -98,4 +98,33 @@ class RecoveryTest extends SwapperTestCase {
 		$this->assertSame( $before, $this->snapshot( $id ) );
 		$this->assertFalse( Journal::exists( $id ) );
 	}
+
+	public function test_an_interruption_inside_step_5_leaves_no_new_size_file(): void {
+		$id     = $this->attachment();
+		$before = $this->snapshot( $id );
+		$folder = dirname( get_attached_file( $id ) );
+		$files  = scandir( $folder );
+		add_filter(
+			'wp_generate_attachment_metadata',
+			static function () {
+				throw new \RuntimeException( 'killed in step 5' );
+			}
+		);
+		// Core writes size files before the filter runs, as a process killed late in generation would leave them.
+
+		try {
+			Swapper::run_steps( $id, $this->staged( 1000, 750 ), false );
+			$this->fail( 'The filter did not throw.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertTrue( Journal::exists( $id ) );
+		}
+		$journal            = get_post_meta( $id, Journal::META_KEY, true );
+		$journal['updated'] = time() - 3600;
+		update_post_meta( $id, Journal::META_KEY, $journal );
+
+		$this->assertTrue( Journal::recover_if_interrupted( $id ) );
+		$this->assertSame( $before, $this->snapshot( $id ) );
+		$left = array_diff( scandir( $folder ), $files );
+		$this->assertSame( array(), array_values( array_filter( $left, static fn( $f ) => ! is_dir( "$folder/$f" ) ) ) );
+	}
 }

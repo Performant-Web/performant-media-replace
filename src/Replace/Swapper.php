@@ -255,7 +255,8 @@ final class Swapper {
 	 */
 	private static function generate( int $id, string $original, array $saved ) {
 		self::$step = 5;
-		$new        = Regenerator::generate( $id, $original );
+		self::log_created( $id, self::not_yet_there( Regenerator::expected_files( $id, $original ) ) );
+		$new = Regenerator::generate( $id, $original );
 		if ( is_wp_error( $new ) ) {
 			return $new;
 		}
@@ -269,14 +270,33 @@ final class Swapper {
 	}
 
 	/**
-	 * Record files a step made, so a rollback deletes them.
+	 * Keep the files that do not exist yet: one that was already there is not ours to delete on rollback.
+	 *
+	 * @param string[] $paths Relative paths.
+	 * @return string[]
+	 */
+	private static function not_yet_there( array $paths ): array {
+		$base = trailingslashit( wp_upload_dir( null, false )['basedir'] );
+		return array_values(
+			array_filter(
+				$paths,
+				static function ( $relative ) use ( $base ) {
+					return ! file_exists( $base . $relative );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Record files a step made, so a rollback deletes them. Files already logged are skipped.
 	 *
 	 * @param int      $id    Attachment ID.
 	 * @param string[] $paths Relative paths.
 	 */
 	private static function log_created( int $id, array $paths ): void {
-		$steps = array();
-		foreach ( $paths as $relative ) {
+		$steps  = array();
+		$logged = Journal::created_paths( $id );
+		foreach ( array_diff( array_unique( $paths ), $logged ) as $relative ) {
 			$steps[] = array( 'create', null, $relative );
 		}
 		Journal::log_all( $id, $steps );

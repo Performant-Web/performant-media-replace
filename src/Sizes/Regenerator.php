@@ -56,6 +56,49 @@ final class Regenerator {
 	}
 
 	/**
+	 * Paths, relative to uploads, of the files core is expected to make for the file at $original, before it makes them.
+	 *
+	 * Follows core's own size logic so only names core would use are ever listed. Output-format filters, sizes added by plugins
+	 * and a PDF preview's own sizes (they depend on the page) are not predicted; the Swapper logs those after the fact.
+	 *
+	 * @param int    $id       Attachment ID.
+	 * @param string $original Absolute path of the new original.
+	 * @return string[]
+	 */
+	public static function expected_files( int $id, string $original ): array {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
+		$mime = (string) get_post_mime_type( $id );
+		$dir  = ltrim( dirname( (string) get_post_meta( $id, '_wp_attached_file', true ) ), '.' );
+		$dir  = '' === $dir ? '' : trailingslashit( $dir );
+		$name = pathinfo( $original, PATHINFO_FILENAME );
+		$ext  = pathinfo( $original, PATHINFO_EXTENSION );
+		$out  = array();
+
+		if ( 'application/pdf' === $mime ) {
+			$out[] = $dir . $name . '-pdf.jpg';
+			return array_values( array_unique( $out ) );
+		}
+		$dims = 0 === strpos( $mime, 'image/' ) ? wp_getimagesize( $original ) : false;
+		if ( ! is_array( $dims ) || empty( $dims[0] ) || empty( $dims[1] ) ) {
+			return array();
+		}
+		list( $w, $h ) = array_map( 'intval', $dims );
+
+		$threshold = (int) apply_filters( 'big_image_size_threshold', 2560, array( $w, $h ), $original, $id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's filter.
+		if ( $threshold > 0 && ( $w > $threshold || $h > $threshold ) ) {
+			$out[] = $dir . $name . '-scaled.' . $ext; // Core makes the sizes from the original, not from this copy.
+		}
+		foreach ( wp_get_registered_image_subsizes() as $size ) {
+			$made = image_resize_dimensions( $w, $h, (int) $size['width'], (int) $size['height'], (bool) $size['crop'] );
+			if ( $made ) {
+				$out[] = $dir . $name . '-' . $made[4] . 'x' . $made[5] . '.' . $ext;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
 	 * Absolute path of the file to regenerate from: the original when a -scaled copy exists, else the attached file.
 	 *
 	 * @param int $id Attachment ID.
