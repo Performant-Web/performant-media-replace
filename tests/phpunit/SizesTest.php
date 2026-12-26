@@ -65,6 +65,35 @@ class SizesTest extends WP_UnitTestCase {
 		$this->assertSame( basename( Regenerator::original_path( $id ) ), $meta['original_image'] );
 	}
 
+	private function made_files( int $id ): array {
+		$meta = wp_get_attachment_metadata( $id );
+		$dir  = dirname( $meta['file'] );
+		$out  = array();
+		foreach ( $meta['sizes'] as $size ) {
+			$out[] = $dir . '/' . $size['file'];
+		}
+		if ( ! empty( $meta['original_image'] ) ) {
+			$out[] = $meta['file'];
+		}
+		sort( $out );
+		return $out;
+	}
+
+	public function test_expected_files_match_what_core_makes(): void {
+		$id       = $this->attachment( 1200, 800 );
+		$expected = Regenerator::expected_files( $id, Regenerator::original_path( $id ) );
+		sort( $expected );
+		$this->assertSame( $this->made_files( $id ), $expected );
+	}
+
+	public function test_expected_files_include_scaled_for_a_big_image(): void {
+		$id       = $this->attachment( 3000, 2000 );
+		$expected = Regenerator::expected_files( $id, Regenerator::original_path( $id ) );
+		sort( $expected );
+		$this->assertSame( $this->made_files( $id ), $expected );
+		$this->assertNotEmpty( preg_grep( '/-scaled\.jpg$/', $expected ) );
+	}
+
 	public function test_generate_makes_and_saves_metadata(): void {
 		$id   = $this->attachment( 800, 600 );
 		$path = get_attached_file( $id );

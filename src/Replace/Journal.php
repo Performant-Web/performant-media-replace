@@ -99,6 +99,23 @@ final class Journal {
 	}
 
 	/**
+	 * Paths the journal already holds a `create` step for.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string[]
+	 */
+	public static function created_paths( int $attachment_id ): array {
+		$journal = self::get( $attachment_id );
+		$paths   = array();
+		foreach ( $journal['steps'] ?? array() as $step ) {
+			if ( is_array( $step ) && 'create' === ( $step['op'] ?? '' ) ) {
+				$paths[] = (string) $step['to'];
+			}
+		}
+		return $paths;
+	}
+
+	/**
 	 * Mark a logged step as done.
 	 *
 	 * @param int $attachment_id Attachment ID.
