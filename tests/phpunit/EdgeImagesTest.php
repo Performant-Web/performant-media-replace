@@ -21,26 +21,35 @@ final class EdgeImagesTest extends SwapperTestCase {
 	public function test_an_attachment_with_no_metadata_is_replaced(): void {
 		$id = $this->attachment( 800, 600 );
 		delete_post_meta( $id, '_wp_attachment_metadata' );
-		$url = wp_get_attachment_url( $id );
+		$url     = wp_get_attachment_url( $id );
+		$file    = get_attached_file( $id );
+		$oldhash = md5_file( $file );
 
 		$this->assertIsArray( Swapper::replace( $id, $this->staged( 1000, 750 ), false ) );
 
 		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertSame( $oldhash, md5_file( Store::folder_path( $id ) . '/' . basename( $file ) ) );
 		$meta = wp_get_attachment_metadata( $id );
 		$this->assertSame( 1000, $meta['width'] );
 		$this->assertSame( 750, $meta['height'] );
 	}
 
 	public function test_a_one_pixel_image_is_replaced_by_one_pixel_and_by_a_large_image(): void {
-		$id  = $this->attachment( 1, 1 );
-		$url = wp_get_attachment_url( $id );
+		$id      = $this->attachment( 1, 1 );
+		$url     = wp_get_attachment_url( $id );
+		$file    = get_attached_file( $id );
+		$oldhash = md5_file( $file );
 
 		$this->assertIsArray( Swapper::replace( $id, $this->staged( 1, 1 ), false ) );
 		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertSame( $oldhash, md5_file( Store::folder_path( $id ) . '/' . basename( $file ) ) );
 		$this->assertSame( 1, wp_get_attachment_metadata( $id )['width'] );
 
+		$file    = get_attached_file( $id );
+		$oldhash = md5_file( $file );
 		$this->assertIsArray( Swapper::replace( $id, $this->staged( 1200, 800 ), true ) );
 		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertSame( $oldhash, md5_file( Store::folder_path( $id ) . '/' . basename( $file ) ) );
 		$meta = wp_get_attachment_metadata( $id );
 		$this->assertSame( 1200, $meta['width'] );
 		$this->assertSame( 800, $meta['height'] );
@@ -91,6 +100,8 @@ final class EdgeImagesTest extends SwapperTestCase {
 
 		$staged = $this->staged( 400, 200 );
 		$this->set_orientation( $staged, 6 );
+		// Without this, a malformed segment would leave the image unrotated and the test would pass for nothing.
+		$this->assertSame( 6, exif_read_data( $staged )['Orientation'] ?? null );
 
 		$this->assertIsArray( Swapper::replace( $id, $staged, false ) );
 
@@ -105,11 +116,15 @@ final class EdgeImagesTest extends SwapperTestCase {
 		$src  = get_temp_dir() . $name;
 		copy( $this->jpeg( 800, 600 ), $src );
 		$id = self::factory()->attachment->create_upload_object( $src );
+		wp_delete_file( $src ); // The upload is a copy; don't leave a fixed-name file in the temp dir.
 		$this->assertIsInt( $id );
-		$url = wp_get_attachment_url( $id );
+		$url     = wp_get_attachment_url( $id );
+		$file    = get_attached_file( $id );
+		$oldhash = md5_file( $file );
 
 		$this->assertIsArray( Swapper::replace( $id, $this->staged( 1000, 750 ), false ) );
 		$this->assertSame( $url, wp_get_attachment_url( $id ) );
+		$this->assertSame( $oldhash, md5_file( Store::folder_path( $id ) . '/' . basename( $file ) ) );
 		$this->assertSame( 1000, wp_get_attachment_metadata( $id )['width'] );
 
 		$this->assertIsArray( Restorer::restore( $id ) );
