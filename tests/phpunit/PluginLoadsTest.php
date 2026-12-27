@@ -36,4 +36,29 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfreplace_loaded' ) );
 	}
+
+	public function test_declares_woocommerce_hpos_and_blocks_compatibility() {
+		if ( ! class_exists( 'Automattic\\WooCommerce\\Utilities\\FeaturesUtil', false ) ) {
+			require_once __DIR__ . '/FeaturesUtilStub.php';
+		}
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::$calls = array();
+
+		do_action( 'before_woocommerce_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook name.
+
+		$calls = \Automattic\WooCommerce\Utilities\FeaturesUtil::$calls;
+		$this->assertContains( array( 'custom_order_tables', PERFREPLACE_FILE, true ), $calls );
+		$this->assertContains( array( 'cart_checkout_blocks', PERFREPLACE_FILE, true ), $calls );
+	}
+
+	/**
+	 * Without WooCommerce the action must do nothing, not fail. A fresh process, so no stub is loaded.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_woocommerce_init_without_woocommerce_is_harmless() {
+		$this->assertFalse( class_exists( 'Automattic\\WooCommerce\\Utilities\\FeaturesUtil', false ) );
+		do_action( 'before_woocommerce_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook name.
+		$this->assertTrue( true );
+	}
 }
