@@ -7,6 +7,7 @@
 
 namespace Performant\MediaReplace;
 
+use Performant\MediaReplace\Cache\Notifier;
 use Performant\MediaReplace\Replace\Journal;
 use Performant\MediaReplace\Replace\Staging;
 use Performant\MediaReplace\Sizes\OldNames;
@@ -33,6 +34,61 @@ final class Lifecycle {
 		add_action( 'admin_post_' . self::KEEP_OPTION, array( self::class, 'save_keep_data' ) );
 		// Network activation and new sites: each site schedules its own event (no loop at activation).
 		add_action( 'admin_init', array( self::class, 'ensure_scheduled' ) );
+	}
+
+	/**
+	 * Hook Site Health → Info. Called from Plugin::boot() on admin requests only.
+	 */
+	public static function register_admin(): void {
+		add_filter( 'debug_information', array( self::class, 'debug_information' ) );
+	}
+
+	/**
+	 * The diagnostics block: label to value. No file name, path, user or URL (SPEC F7, §13).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function diagnostics(): array {
+		global $wp_version;
+		$editor    = (string) _wp_image_editor_choose();
+		$editors   = array(
+			'WP_Image_Editor_GD'      => 'GD',
+			'WP_Image_Editor_Imagick' => 'Imagick',
+		);
+		$threshold = apply_filters( 'big_image_size_threshold', 2560, array( 0, 0 ), '', 0 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's filter, read to report it.
+		$caches    = Notifier::active_caches();
+		$totals    = Store::totals();
+		return array(
+			__( 'Plugin version', 'performant-media-replace' )       => PERFREPLACE_VERSION,
+			__( 'WordPress version', 'performant-media-replace' )    => (string) $wp_version,
+			__( 'PHP version', 'performant-media-replace' )          => PHP_VERSION,
+			__( 'Image editor', 'performant-media-replace' )         => '' === $editor ? __( 'None', 'performant-media-replace' ) : ( $editors[ $editor ] ?? $editor ),
+			__( 'Big-image threshold', 'performant-media-replace' )  => false === $threshold ? __( 'Off', 'performant-media-replace' ) : (string) (int) $threshold . ' px',
+			__( 'Page caches found', 'performant-media-replace' )    => array() === $caches ? __( 'None', 'performant-media-replace' ) : implode( ', ', $caches ),
+			__( 'Previous files', 'performant-media-replace' )       => sprintf( '%1$d (%2$s)', $totals['count'], (string) size_format( $totals['bytes'] ) ),
+		);
+	}
+
+	/**
+	 * Add our section to Site Health → Info.
+	 *
+	 * @param array<string,mixed> $info Core's sections.
+	 * @return array<string,mixed>
+	 */
+	public static function debug_information( $info ) {
+		$info   = (array) $info;
+		$fields = array();
+		foreach ( self::diagnostics() as $label => $value ) {
+			$fields[] = array(
+				'label' => $label,
+				'value' => $value,
+			);
+		}
+		$info['performant-media-replace'] = array(
+			'label'  => __( 'Performant Media Replace', 'performant-media-replace' ),
+			'fields' => $fields,
+		);
+		return $info;
 	}
 
 	/**
