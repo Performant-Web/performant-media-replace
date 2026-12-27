@@ -31,6 +31,7 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		}
 		$_GET = array();
 		wp_dequeue_script( 'perfreplace-screen' );
+		wp_dequeue_script( 'perfreplace-previous' );
 		wp_dequeue_style( 'perfreplace-screen' );
 		parent::tear_down();
 	}
@@ -208,6 +209,9 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		ReplaceScreen::enqueue( 'media_page_performant-media-replace' );
 
 		$this->assertTrue( wp_script_is( 'perfreplace-screen', 'enqueued' ) );
+		$this->assertTrue( wp_script_is( 'perfreplace-previous', 'enqueued' ) );
+		$this->assertContains( 'perfreplace-screen', wp_scripts()->registered['perfreplace-previous']->deps );
+		$this->assertSame( array_search( 'perfreplace-screen', wp_scripts()->queue, true ) + 1, array_search( 'perfreplace-previous', wp_scripts()->queue, true ) );
 		$inline = implode( '', (array) wp_scripts()->get_data( 'perfreplace-screen', 'before' ) );
 		$this->assertStringContainsString( '"route":"\/performant-media-replace\/v1\/attachments\/' . $id . '"', $inline );
 		$this->assertStringContainsString( '"accept":"image\/jpeg"', $inline );
@@ -260,6 +264,7 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		ReplaceScreen::enqueue( 'upload.php' );
 
 		$this->assertFalse( wp_script_is( 'perfreplace-screen', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'perfreplace-previous', 'enqueued' ) );
 		$this->assertFalse( wp_style_is( 'perfreplace-screen', 'enqueued' ) );
 	}
 }

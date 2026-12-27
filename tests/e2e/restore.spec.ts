@@ -40,4 +40,33 @@ test.describe( 'Restore and discard', () => {
 
 		await requestUtils.deleteMedia( media.id );
 	} );
+
+	test( 'a failed discard shows the server message and keeps both buttons', async ( { admin, page, requestUtils } ) => {
+		const media = await requestUtils.uploadMedia( path.join( fixtures, 'photo-3x2.jpg' ) );
+		await admin.visitAdminPage( 'upload.php', 'mode=list' );
+		const row = page.locator( `#post-${ media.id }` );
+		await row.hover();
+		await row.getByRole( 'link', { name: 'Replace file' } ).click();
+		await page.locator( '#perfreplace-file' ).setInputFiles( path.join( fixtures, 'photo-4x3.jpg' ) );
+		await page.getByRole( 'button', { name: 'Replace', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Confirm replace' } ).click();
+		await expect( page.getByRole( 'heading', { name: 'Replaced' } ) ).toBeVisible();
+
+		const message = 'The previous file could not be deleted. Check that the uploads folder is writable, then try again.';
+		await page.route( '**/attachments/*/discard*', ( route ) =>
+			route.fulfill( {
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify( { code: 'perfreplace_discard_failed', message, data: { status: 500 } } ),
+			} )
+		);
+
+		await page.getByRole( 'button', { name: 'Discard previous file' } ).click();
+		await page.getByRole( 'button', { name: 'Delete previous file' } ).click();
+		await expect( page.getByText( message ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'Restore previous file' } ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'Discard previous file' } ) ).toBeVisible();
+
+		await requestUtils.deleteMedia( media.id );
+	} );
 } );

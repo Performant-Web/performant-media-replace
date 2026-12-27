@@ -1,5 +1,5 @@
 /**
- * The replace screen's flow: choose, upload, preview, confirm, result (SPEC §9 #2, F2, F3, F6).
+ * The replace screen's flow: choose, upload, preview, confirm, result, Copy diagnostics (SPEC §9 #2, F2, F3, F6).
  * Plain JavaScript, no build step.
  */
 ( function () {
@@ -416,63 +416,9 @@
 							),
 			} )
 		);
-		updatePrevious( result.previous );
+		ui.updatePrevious( result.previous );
 		input.disabled = false;
 		input.value = '';
-	}
-
-	function updatePrevious( previous ) {
-		cfg.previous = previous
-			? { name: previous.name, bytes: previous.bytes }
-			: null;
-		previousOlder = !! previous;
-		while ( prevBox.firstChild ) {
-			prevBox.removeChild( prevBox.firstChild );
-		}
-		if ( ! previous ) {
-			return;
-		}
-		prevBox.appendChild(
-			el( 'p', {
-				class: 'perfreplace-previous',
-				text: sprintf(
-					/* translators: 1: file name, 2: size such as "1.2 MB", 3: date. */
-					__(
-						'Previous file: %1$s, %2$s, replaced %3$s',
-						'performant-media-replace'
-					),
-					previous.name,
-					formatBytes( previous.bytes ),
-					new Date( previous.replaced * 1000 ).toLocaleDateString()
-				),
-			} )
-		);
-		prevBox.appendChild(
-			el( 'p', { class: 'perfreplace-previous-actions' }, [
-				button(
-					__( 'Restore previous file', 'performant-media-replace' ),
-					false,
-					showRestoreConfirm
-				),
-				document.createTextNode( ' ' ),
-				button(
-					__( 'Discard previous file', 'performant-media-replace' ),
-					false,
-					showDiscardConfirm
-				),
-			] )
-		);
-	}
-
-	function bindPrevious() {
-		const restore = prevBox.querySelector( '.perfreplace-restore' );
-		const discard = prevBox.querySelector( '.perfreplace-discard' );
-		if ( restore ) {
-			restore.addEventListener( 'click', showRestoreConfirm );
-		}
-		if ( discard ) {
-			discard.addEventListener( 'click', showDiscardConfirm );
-		}
 	}
 
 	function setBusy( busy ) {
@@ -506,141 +452,26 @@
 		);
 	}
 
-	function showRestoreConfirm() {
-		const box = el( 'input', {
-			type: 'checkbox',
-			id: 'perfreplace-restore-caches',
-			checked: 'checked',
-		} );
-		openConfirm( [
-			el( 'p', {
-				text: sprintf(
-					/* translators: %s: file name */
-					__(
-						'Restore %s? The current file becomes the previous file, so you can undo this.',
-						'performant-media-replace'
-					),
-					cfg.previous.name
-				),
-			} ),
-			el( 'p', {}, [
-				box,
-				document.createTextNode( ' ' ),
-				el( 'label', {
-					for: 'perfreplace-restore-caches',
-					text: __( 'Clear page caches', 'performant-media-replace' ),
-				} ),
-			] ),
-			el( 'p', { class: 'perfreplace-actions' }, [
-				button(
-					__( 'Confirm restore', 'performant-media-replace' ),
-					true,
-					function () {
-						runRestore( box.checked );
-					}
-				),
-				button(
-					__( 'Cancel', 'performant-media-replace' ),
-					false,
-					clear
-				),
-			] ),
-		] );
-	}
-
-	function runRestore( clearCaches ) {
-		busyLine( __( 'Restoring…', 'performant-media-replace' ) );
-		wp.apiFetch( {
-			path: cfg.route + '/restore',
-			method: 'POST',
-			headers: { 'X-WP-Nonce': cfg.nonce },
-			data: { clear_page_caches: clearCaches },
-		} ).then(
-			function ( result ) {
-				setBusy( false );
-				showResult(
-					result,
-					__( 'Restored', 'performant-media-replace' )
-				);
-			},
-			function ( error ) {
-				setBusy( false );
-				clear();
-				app.appendChild( errorBox( error ) );
-			}
-		);
-	}
-
-	function showDiscardConfirm() {
-		openConfirm( [
-			el( 'p', {
-				text: sprintf(
-					/* translators: 1: file name, 2: size such as "1.2 MB" */
-					__(
-						"Delete the previous file %1$s (%2$s)? This can't be undone.",
-						'performant-media-replace'
-					),
-					cfg.previous.name,
-					formatBytes( cfg.previous.bytes )
-				),
-			} ),
-			el( 'p', { class: 'perfreplace-actions' }, [
-				button(
-					__( 'Delete previous file', 'performant-media-replace' ),
-					true,
-					runDiscard
-				),
-				button(
-					__( 'Cancel', 'performant-media-replace' ),
-					false,
-					clear
-				),
-			] ),
-		] );
-	}
-
-	function runDiscard() {
-		busyLine( __( 'Deleting…', 'performant-media-replace' ) );
-		wp.apiFetch( {
-			path: cfg.route + '/discard',
-			method: 'POST',
-			headers: { 'X-WP-Nonce': cfg.nonce },
-			data: { confirm: cfg.previous.name },
-		} ).then(
-			function () {
-				setBusy( false );
-				updatePrevious( null );
-				clear();
-				app.appendChild(
-					notice(
-						'success',
-						__(
-							'Previous file deleted.',
-							'performant-media-replace'
-						)
-					)
-				);
-			},
-			function ( error ) {
-				clear();
-				app.appendChild( errorBox( error ) );
-				// A failed delete may have removed part of the file: show its size now.
-				wp.apiFetch( { path: cfg.route + '/status' } ).then(
-					function ( status ) {
-						setBusy( false );
-						if ( status.previous ) {
-							updatePrevious( status.previous );
-						}
-					},
-					function () {
-						setBusy( false );
-					}
-				);
-			}
-		);
-	}
-
-	bindPrevious();
+	window.perfreplaceScreenUi = {
+		cfg,
+		app,
+		prevBox,
+		el,
+		button,
+		notice,
+		errorBox,
+		formatBytes,
+		clear,
+		busyLine,
+		openConfirm,
+		setBusy,
+		showResult,
+		setPreviousOlder( value ) {
+			previousOlder = value;
+		},
+		updatePrevious() {},
+	};
+	const ui = window.perfreplaceScreenUi;
 
 	// "Copy diagnostics": nothing is sent anywhere (SPEC F7).
 	const copyButton = document.querySelector(
