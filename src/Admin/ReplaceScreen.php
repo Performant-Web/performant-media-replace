@@ -149,6 +149,7 @@ final class ReplaceScreen {
 			self::chooser();
 		}
 		self::plugin_data();
+		self::diagnostics();
 		echo '</div>';
 	}
 
@@ -171,6 +172,24 @@ final class ReplaceScreen {
 		echo esc_html__( 'Keep previous files and records when the plugin is deleted', 'performant-media-replace' ) . '</label></p>';
 		submit_button( __( 'Save', 'performant-media-replace' ), 'secondary', 'submit', false );
 		echo '</form>';
+	}
+
+	/**
+	 * "Copy diagnostics": the text sits in a read-only box, hidden when the script that copies it is loaded.
+	 */
+	private static function diagnostics(): void {
+		$lines = array();
+		foreach ( Lifecycle::diagnostics() as $label => $value ) {
+			$lines[] = $label . ': ' . $value;
+		}
+		$script = ! self::$state['running'] && ! ( self::$state['refusal'] instanceof WP_Error );
+		echo '<h2>' . esc_html__( 'Support', 'performant-media-replace' ) . '</h2><p>';
+		if ( $script ) {
+			echo '<button type="button" class="button perfreplace-copy-diagnostics">' . esc_html__( 'Copy diagnostics', 'performant-media-replace' ) . '</button> ';
+			echo '<span class="perfreplace-copied" role="status"></span>';
+		}
+		echo '</p><textarea id="perfreplace-diagnostics" class="large-text code" rows="' . count( $lines ) . '" readonly aria-label="' . esc_attr__( 'Diagnostics', 'performant-media-replace' ) . '"' . ( $script ? ' hidden' : '' ) . '>';
+		echo esc_textarea( implode( "\n", $lines ) ) . '</textarea>';
 	}
 
 	/**

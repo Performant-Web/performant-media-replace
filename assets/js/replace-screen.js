@@ -642,6 +642,32 @@
 
 	bindPrevious();
 
+	// "Copy diagnostics": nothing is sent anywhere (SPEC F7).
+	const copyButton = document.querySelector(
+		'.perfreplace-copy-diagnostics'
+	);
+	const diagnostics = document.getElementById( 'perfreplace-diagnostics' );
+	if ( copyButton && diagnostics ) {
+		copyButton.addEventListener( 'click', function () {
+			const show = function () {
+				diagnostics.hidden = false;
+				diagnostics.focus();
+				diagnostics.select();
+			};
+			if ( ! navigator.clipboard || ! navigator.clipboard.writeText ) {
+				show();
+				return;
+			}
+			navigator.clipboard
+				.writeText( diagnostics.value )
+				.then( function () {
+					document.querySelector(
+						'.perfreplace-copied'
+					).textContent = __( 'Copied.', 'performant-media-replace' );
+				}, show );
+		} );
+	}
+
 	input.addEventListener( 'change', function () {
 		if ( ! input.files || ! input.files[ 0 ] ) {
 			return;
