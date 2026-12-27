@@ -111,6 +111,8 @@ final class ReplaceScreen {
 		wp_enqueue_style( 'perfreplace-screen', $url . 'css/replace-screen.css', array(), PERFREPLACE_VERSION );
 		wp_enqueue_script( 'perfreplace-screen', $url . 'js/replace-screen.js', array( 'wp-api-fetch', 'wp-i18n' ), PERFREPLACE_VERSION, true );
 		wp_set_script_translations( 'perfreplace-screen', 'performant-media-replace' );
+		wp_enqueue_script( 'perfreplace-previous', $url . 'js/replace-previous.js', array( 'perfreplace-screen', 'wp-api-fetch', 'wp-i18n' ), PERFREPLACE_VERSION, true );
+		wp_set_script_translations( 'perfreplace-previous', 'performant-media-replace' );
 		$previous = Store::get( $id );
 		$data     = array(
 			'id'       => $id,
