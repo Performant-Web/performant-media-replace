@@ -11,7 +11,56 @@ Replace a file in the Media Library and keep its address. Thumbnails are rebuilt
 
 == Description ==
 
-Performant Media Replace is in development and not yet released.
+Replace a file in the Media Library and keep its address. Thumbnails are rebuilt, caches are cleared, and the old file can be restored.
+
+Links, embeds and product images keep working, because the file stays at the same address. The new file is stored and its details are made before the old one is moved aside. If a replace stops part way, the original is put back.
+
+When a replace finishes, the same address now holds the new image. The thumbnails and the scaled copy are made again from it, and the old thumbnail names keep working. The previous file is kept, so you can restore it from the replace screen. Known page caches are cleared for the file.
+
+What it does not do:
+
+* It does not give the file a new name or change links to it in your content.
+* It does not replace a file with one of a different type. A JPEG cannot become a PNG, and a PDF cannot become a Word file.
+* It does not accept SVG files.
+* It keeps one previous file, not a history of versions.
+* It does not replace files in bulk.
+* It does not clear a CDN for you.
+
+It has no AI features and uses no outside service. Nothing runs on the front of your site. It shows no notices: the only things it adds to the admin are its replace screen and the links to that screen.
+
+== Frequently Asked Questions ==
+
+= Why does my CDN still show the old file? =
+
+Browsers and any CDN may show the old file until their copy expires. Purge your CDN if you use one. The replace screen says so when no page cache it knows about was cleared.
+
+= Is the previous file private? =
+
+The previous file is kept in a folder whose name has a random part. The folder has an empty index.php and a .htaccess file that denies web access. On servers that ignore .htaccess, such as most nginx setups, the random name is the only protection.
+
+= Why can't I replace a JPEG with a PNG? =
+
+A different file type would change the file's address, so the replace is refused. The screen says: "Choose a JPEG file. A different file type would change the address."
+
+= Why can't I use an SVG? =
+
+The replace is refused with: "SVG files can't be used to replace." An SVG file can contain scripts, so it is never accepted, even on a site that allows SVG uploads.
+
+= My file is offloaded. Why can't I replace it here? =
+
+If the file is not stored on this server, the replace screen shows: "This file is not stored on this server. Replace it where it is stored."
+
+= What happens if a replace is interrupted? =
+
+The original is put back at its address by the next admin page load, or by the daily scheduled task if no admin page loads first. The attachment's replace screen then says: "The last replace did not finish. The original was put back."
+
+= What is removed on uninstall? =
+
+Deleting the plugin removes its previous files, its staged uploads, its records, its options and its daily scheduled task, on every site. The current files, their sizes and the old thumbnail names that pages use stay. To keep the previous files and records as well, tick "Keep previous files and records when the plugin is deleted" at the foot of the replace screen before you delete the plugin.
+
+= Does it use any outside services? =
+
+None. It makes no requests to other sites, sends no telemetry, and stores no personal data.
 
 == Changelog ==
 
