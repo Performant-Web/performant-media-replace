@@ -195,9 +195,11 @@ What v0.1 does, all of it free.
 | Daily housekeeping | scheduled event `perfreplace_daily` | scheduled on activation | Yes (also unscheduled on deactivation) |
 | Plugin version, keep data | options `perfreplace_version`, `perfreplace_keep_data` (autoload off) | current, off | Yes |
 
+With "Keep data" ticked on a site, uninstall removes nothing of ours on that site; the "Yes" rows above apply when it is not ticked.
+
 No custom table. No personal data (no user ID is stored).
 
-**Hooks and REST:** routes under `performant-media-replace/v1`, each with a nonce, `upload_files` and `edit_post` on the attachment (C4): `POST /attachments/<id>/stage` (multipart upload; returns a staging token and the preview), `DELETE /attachments/<id>/stage` (drop the staged file), `POST /attachments/<id>/replace` (`token`, `clear_page_caches`, `discard_older`), `POST /attachments/<id>/restore`, `POST /attachments/<id>/discard` (`confirm` must equal the previous file's name), `GET /attachments/<id>/status`. Developer API: action `perfreplace_replaced( $attachment_id, $old_metadata, $new_metadata, $context )` where `$context` is `replace` or `restore`; filter `perfreplace_can_replace( true|WP_Error, $attachment_id )`; filter `perfreplace_page_caches` (the supported list: a name and a callable each); filter `perfreplace_other_copies` (add file paths to list in the preview).
+**Hooks and REST:** routes under `performant-media-replace/v1`, each with a nonce, `upload_files` and `edit_post` on the attachment (C4): `POST /attachments/<id>/stage` (multipart upload; returns a staging token and the preview), `DELETE /attachments/<id>/stage` (drop the staged file), `POST /attachments/<id>/replace` (`token`, `clear_page_caches`, `discard_older`), `POST /attachments/<id>/restore`, `POST /attachments/<id>/discard` (`confirm` must equal the previous file's name), `GET /attachments/<id>/status`. One admin-post action, `perfreplace_keep_data` (nonce `perfreplace_keep_data`, `delete_plugins`), saves the "Keep data" choice (§14). Developer API: action `perfreplace_replaced( $attachment_id, $old_metadata, $new_metadata, $context )` where `$context` is `replace` or `restore`; filter `perfreplace_can_replace( true|WP_Error, $attachment_id )`; filter `perfreplace_page_caches` (the supported list: a name and a callable each); filter `perfreplace_other_copies` (add file paths to list in the preview).
 
 **Supported page caches (v0.1):** each entry calls only a function or action that the cache plugin documents for purging, and only when it exists. The list is settled by the developer from each plugin's own documentation (§15 item 2); until an entry has a test, it is not on the list.
 
@@ -260,7 +262,7 @@ No custom table. No personal data (no user ID is stored).
 | F2, Must never 3, 5, 6 | PHPUnit `ValidatorTest` | Different type, SVG, too large, missing local file and the veto filter are refused with their messages; others' copies are listed, never changed |
 | F2 | Playwright `preview.spec` | Side by side preview, aspect warning |
 | F7 | PHPUnit `DiagnosticsTest`, `DailyTest` | The block has the fields and no file names; stale staging removed within limits |
-| §14 | PHPUnit `LifecycleTest` | Deactivate keeps everything; uninstall removes our folder, meta, options and event, or keeps them when ticked; old-name files stay |
+| §14 | PHPUnit `LifecycleTest`, `UninstallTest` | Deactivate keeps everything; uninstall removes our folder, meta, options and event, or keeps them when ticked; old-name files stay |
 
 Edge cases to test: an attachment with no metadata (imported without sizes); a 1×1 image; an image just under and just over the big-image threshold; an EXIF-rotated JPEG; a file name with spaces and non-Latin characters; an attachment edited in the core editor; a PDF on a server without Imagick; an audio file; two replaces of the same file in a row (the older previous file needs the confirmation); a replace then attachment deletion; the uploads folder not writable; the previous-file folder deleted by hand; a user with `upload_files` but not `edit_post` on another user's file; multisite subsite; a WebP original on a server that can't edit WebP.
 
@@ -275,14 +277,15 @@ Edge cases to test: an attachment with no metadata (imported without sizes); a 1
 - **Install:** checks the uploads folder is writable and creates `uploads/performant-media-replace/` with its `index.php` and `.htaccess`; a failure shows on our screen, not as a fatal error. Schedules `perfreplace_daily`.
 - **Upgrade:** migrations versioned and idempotent; a later version never renames the meta keys or the folder. None needed from 0.1.
 - **Deactivate:** unschedules the daily event; keeps every previous file and record. Replaced files stay replaced.
-- **Uninstall:** removes our folder (previous files and staging), meta, options and event unless "Keep data" is ticked. It never touches the current file, its sizes, or the old-name files pages use.
+- **Uninstall:** removes our folder (previous files and staging), meta, options and event unless "Keep data" is ticked. It never touches the current file, its sizes, or the old-name files pages use. On multisite it runs per site, and each site's own "Keep data" choice applies. Before deleting, it rolls back every swap journal on the site (any age), so an interrupted swap's original is back at its address first (Must never 1); if one cannot be rolled back, that site keeps everything.
+- **"Keep data":** a "Plugin data" section at the foot of our replace screen with one checkbox, "Keep previous files and records when the plugin is deleted", and a "Save" button, shown only to users who can delete plugins (on multisite, super admins). It saves `perfreplace_keep_data` (`'1'` or `'0'`, autoload off) and shows "Saved.".
 
 ## 15. Open questions
 
 1. The developer reads the free Enable Media Replace plugin to complete the parity table in §4 (its free and paid split, and any options such as the file date, were not read). Resolved by the developer in the first PR; a row that moves something between free and later goes back to the planner.
 2. Which page cache plugins go on the supported list, and the documented purge function of each. The developer reads each plugin's own documentation, adds a test per entry, and records the list in the issue's Decisions block.
 3. Whether writing old size names cropped to the old dimensions (F3) looks acceptable for product images with a very different shape. The developer checks on the WooCommerce fixture and reports on the issue; the planner decides.
-4. Where the "Keep data on uninstall" box lives with no settings page. The developer chooses; the planner records it.
+4. Where the "Keep data on uninstall" box lives with no settings page. Resolved (provisional, #42): at the foot of our replace screen (§14), not on the Plugins screen (Must never 7).
 5. How core's media modal exposes a link in attachment details on the current WordPress release (`attachment_fields_to_edit` or another hook). The developer verifies on a test site.
 
 ## 16. Sources

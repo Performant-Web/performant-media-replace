@@ -55,7 +55,9 @@ if ( is_multisite() ) {
 	$perfreplace_scan( 'sitemeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s", $perfreplace_like ) );
 }
 $perfreplace_scan( 'usermeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $perfreplace_like ) );
-foreach ( (array) glob( wp_upload_dir( null, false )['basedir'] . '/*perfreplace*' ) as $perfreplace_path ) {
+// Our folder is named after the plugin slug, which does not carry the prefix.
+$perfreplace_uploads = wp_upload_dir( null, false )['basedir'];
+foreach ( array_merge( (array) glob( $perfreplace_uploads . '/*perfreplace*' ), (array) glob( $perfreplace_uploads . '/performant-media-replace' ) ) as $perfreplace_path ) {
 	$perfreplace_found[] = 'uploads:' . basename( (string) $perfreplace_path );
 }
 

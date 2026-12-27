@@ -100,6 +100,35 @@ class ReplaceScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "You can't replace this file", html_entity_decode( $page['html'], ENT_QUOTES ) );
 	}
 
+	public function test_the_keep_data_section_shows_for_users_who_can_delete_plugins() {
+		$user = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			grant_super_admin( $user );
+		}
+		wp_set_current_user( $user );
+		update_option( 'perfreplace_keep_data', '1', false );
+		$id                        = $this->attachment( $user );
+		$_GET['perfreplace_saved'] = '1';
+
+		$html = $this->open( $id )['html'];
+
+		$this->assertStringContainsString( 'Plugin data', $html );
+		$this->assertStringContainsString( 'Keep previous files and records when the plugin is deleted', $html );
+		$this->assertStringContainsString( 'name="action" value="perfreplace_keep_data"', $html );
+		$this->assertMatchesRegularExpression( '/name="perfreplace_keep_data" value="1"\s+checked/', $html );
+		$this->assertStringContainsString( '<div class="notice notice-success inline"><p>Saved.</p></div>', $html );
+	}
+
+	public function test_the_keep_data_section_is_hidden_from_editors() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$id = $this->attachment( get_current_user_id() );
+
+		$page = $this->open( $id );
+
+		$this->assertSame( 200, $page['status'] );
+		$this->assertStringNotContainsString( 'Plugin data', $page['html'] );
+	}
+
 	public function test_a_bad_nonce_gets_403() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->attachment( get_current_user_id() );
