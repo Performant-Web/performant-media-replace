@@ -54,7 +54,7 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 
 **Our angle in one sentence:** the replace and nothing else, with the original always recoverable, no outside service and no notices.
 
-**Parity with the closest competitor's free version** (Enable Media Replace). Only its WordPress.org page, API fields and review titles were read on 2026-12-25; its free plugin was not installed and its free and paid split was not read (§15 item 1). A developer who reads the free plugin adds rows.
+**Parity with the closest competitor's free version** (Enable Media Replace 5.0.1, read on 2026-12-27 from its WordPress.org package, installed in the dev stack and not activated; §15 item 1). Its paid tier was not read, so no row says what is paid. Rows marked **decide** are for the planner to file.
 
 | Their free version | Ours (v0.1 / later / not doing) | Where |
 | --- | --- | --- |
@@ -62,6 +62,17 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 | Replace with a new file name and update links to it in content | not doing in v0.1: rewriting content is what breaks with builders (P4) | §7 |
 | Thumbnails regenerated after a replace | v0.1 | F3 |
 | AI background removal and upscaling (outside service) | not doing: no AI and no outside service | §6 |
+| Replace shows the server's maximum upload size and refuses a larger file | **v0.1** | F2 |
+| Preview of the new file next to the current one before the replace | **v0.1** | F2 |
+| "Replace" links in the media list row, the grid modal and the edit screen | **v0.1** | F1 |
+| Offloaded media, or one without a local copy: refused with the reason | **v0.1** | F2 (Must never 6) |
+| A different file type is accepted with a warning that it "can lead to unexpected issues" | **not doing**: the address carries the extension | §6 (Must never 3), §7 |
+| Choose the date of the replace: now, keep the original, or a custom date | **decide**: it sets the post date and modified date; SPEC does not say which date a replace writes | — |
+| Upsell box on the replace screen offering to install and activate other ShortPixel plugins | **decide**: promotes other plugins and installs them from WordPress.org; SPEC is silent | — |
+| Remote notices from the ShortPixel API, shown as admin notices on the media screens | **not doing**: an outside call and notices outside our screen | §6 (Must never 7, 8), §13 |
+| "Replaced thumbnails" box and "replaced on" date on the attachment edit screen | **not doing**: shows things outside our screen | §6 (Must never 7) |
+| Bulk Enhance page, and the Media Library filter for it: AI actions on many images | **not doing**: no AI and no outside service | §6 |
+| ShortPixel account and AI credits page | **not doing**: no AI and no outside service | §6 |
 
 ## 5. Search keywords
 
@@ -282,7 +293,7 @@ Edge cases to test: an attachment with no metadata (imported without sizes); a 1
 
 ## 15. Open questions
 
-1. The developer reads the free Enable Media Replace plugin to complete the parity table in §4 (its free and paid split, and any options such as the file date, were not read). Resolved by the developer in the first PR; a row that moves something between free and later goes back to the planner.
+1. The developer reads the free Enable Media Replace plugin to complete the parity table in §4 (its free and paid split, and any options such as the file date, were not read). Resolved (#68): the free plugin, version 5.0.1, was read on 2026-12-27 and its rows are in §4. Its paid tier was not read. A row that moves something between free and later goes back to the planner.
 2. Which page cache plugins go on the supported list, and the documented purge function of each. The developer reads each plugin's own documentation, adds a test per entry, and records the list in the issue's Decisions block.
 3. Whether writing old size names cropped to the old dimensions (F3) looks acceptable for product images with a very different shape. The developer checks on the WooCommerce fixture and reports on the issue; the planner decides.
 4. Where the "Keep data on uninstall" box lives with no settings page. Resolved (provisional, #42): at the foot of our replace screen (§14), not on the Plugins screen (Must never 7).
