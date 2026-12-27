@@ -77,8 +77,10 @@ class MultisiteTest extends SwapperTestCase {
 	}
 
 	public function test_replace_on_a_subsite_stays_in_its_own_uploads(): void {
-		$blog = $this->subsite();
+		$main_basedir = wp_get_upload_dir()['basedir'];
+		$blog         = $this->subsite();
 		switch_to_blog( $blog );
+		$this->assertNotSame( $main_basedir, wp_get_upload_dir()['basedir'], 'Precondition: the sites have different uploads folders, so the checks below mean something.' );
 		$id  = $this->attachment( 800, 600 );
 		$url = wp_get_attachment_url( $id );
 
@@ -127,13 +129,20 @@ class MultisiteTest extends SwapperTestCase {
 		$blog = $this->subsite();
 		switch_to_blog( $blog );
 		$sub = $this->attachment();
+		if ( $sub === $main ) {
+			$sub = $this->attachment();
+		}
+		$this->assertNotSame( $main, $sub, 'Precondition: the two attachments have different IDs, so the checks below can tell the sites apart.' );
 		restore_current_blog();
 
 		Journal::begin( $main, $this->saved_for( $main ) );
 		$this->age_journal( $main, 2 * HOUR_IN_SECONDS );
+		$this->assertTrue( Journal::exists( $main ), 'Precondition: the main site\'s stale journal exists before the daily event.' );
+
 		switch_to_blog( $blog );
 		Journal::begin( $sub, $this->saved_for( $sub ) );
 		$this->age_journal( $sub, 2 * HOUR_IN_SECONDS );
+		$this->assertTrue( Journal::exists( $sub ), 'Precondition: the subsite\'s stale journal exists before the daily event.' );
 
 		do_action( 'perfreplace_daily' );
 
@@ -150,6 +159,9 @@ class MultisiteTest extends SwapperTestCase {
 		$this->assertNotWPError( Swapper::replace( $main, $this->staged( 1000, 750 ), false ) );
 		$main_record = Store::get( $main );
 		$main_folder = Store::folder_path( $main );
+		$this->assertIsArray( $main_record, 'Precondition: the main site keeps a previous record.' );
+		$this->assertNotNull( $main_folder, 'Precondition: the main site keeps a previous folder.' );
+		$this->assertDirectoryExists( $main_folder, 'Precondition: the main site\'s previous folder exists.' );
 
 		$blog = $this->subsite();
 		switch_to_blog( $blog );
