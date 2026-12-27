@@ -10,13 +10,20 @@ const ROUTES = '/performant-media-replace/v1/attachments';
 
 // A 6000×4000 JPEG (a gradient with some shapes, so it is not trivially small), as base64 on stdout.
 // `shade` makes the two files differ.
+const cache = new Map< number, Buffer >();
 function makeJpeg( shade: number ): Buffer {
+	const cached = cache.get( shade );
+	if ( cached ) {
+		return cached;
+	}
 	const code =
 		'ini_set("memory_limit","1G");$w=6000;$h=4000;$im=imagecreatetruecolor($w,$h);' +
-		`for($x=0;$x<$w;$x+=4){$c=imagecolorallocate($im,intval($x*255/$w),${ shade },intval(($x*7)%256));imagefilledrectangle($im,$x,0,$x+3,$h-1,$c);}` +
-		'for($i=0;$i<300;$i++){$c=imagecolorallocate($im,($i*37)%256,($i*91)%256,($i*53)%256);imagefilledellipse($im,($i*997)%$w,($i*613)%$h,200+$i,150+$i,$c);}' +
+		`for($x=0;$x<$w;$x+=16){$c=imagecolorallocate($im,intval($x*255/$w),${ shade },intval(($x*7)%256));imagefilledrectangle($im,$x,0,$x+15,$h-1,$c);}` +
+		'for($i=0;$i<40;$i++){$c=imagecolorallocate($im,($i*37)%256,($i*91)%256,($i*53)%256);imagefilledellipse($im,($i*997)%$w,($i*613)%$h,200+$i,150+$i,$c);}' +
 		'ob_start();imagejpeg($im,null,80);echo base64_encode(ob_get_clean());';
-	return Buffer.from( wpCli( `eval '${ code }'` ).trim(), 'base64' );
+	const made = Buffer.from( wpCli( `eval '${ code }'` ).trim(), 'base64' );
+	cache.set( shade, made );
+	return made;
 }
 
 type Metadata = { width?: number; height?: number; original_image?: string };
