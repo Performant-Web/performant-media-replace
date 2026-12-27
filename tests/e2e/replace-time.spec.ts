@@ -12,7 +12,7 @@ const ROUTES = '/performant-media-replace/v1/attachments';
 // `shade` makes the two files differ.
 function makeJpeg( shade: number ): Buffer {
 	const code =
-		'$w=6000;$h=4000;$im=imagecreatetruecolor($w,$h);' +
+		'ini_set("memory_limit","1G");$w=6000;$h=4000;$im=imagecreatetruecolor($w,$h);' +
 		`for($x=0;$x<$w;$x+=4){$c=imagecolorallocate($im,intval($x*255/$w),${ shade },intval(($x*7)%256));imagefilledrectangle($im,$x,0,$x+3,$h-1,$c);}` +
 		'for($i=0;$i<300;$i++){$c=imagecolorallocate($im,($i*37)%256,($i*91)%256,($i*53)%256);imagefilledellipse($im,($i*997)%$w,($i*613)%$h,200+$i,150+$i,$c);}' +
 		'ob_start();imagejpeg($im,null,80);echo base64_encode(ob_get_clean());';
