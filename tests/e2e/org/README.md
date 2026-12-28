@@ -19,4 +19,17 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 
 The test-only fixtures in `tests/e2e/fixtures/` are copied into the tests site's `mu-plugins` by the spec that needs them, and removed after it. `no-outbound.spec.ts`, `autoload.spec.ts` and `lifecycle.spec.ts` share the main flow in `tests/e2e/utils/main-flow.ts`.
 
+## Shown failing by
+
+A new test is shown failing before it is trusted (QUALITY §8.1). To repeat the proof, make the one temporary change below, run the spec with `bin/check --gate` after touching it (the gate runs the specs that changed), read the failing line, then revert.
+
+| Spec | Temporary change | Fails on |
+| --- | --- | --- |
+| `no-email.spec.ts` | `add_action( 'admin_init', static function () { wp_mail( 'a@example.com', 'x', 'y' ); } );` in the main plugin file | `wp_mail() calls made from our files (SPEC names no email)` |
+| `a11y.spec.ts` | an `<img>` without `alt` inside the replace screen's `<h1>` (not a removed label: the other specs find the field by its label and would stop first) | `serious or critical axe violations on replace-screen` (`image-alt`, critical) |
+| `textdomain.spec.ts` | `__( 'Temporary', 'performant-media-replace' );` at the end of the main plugin file, so it runs before `init` | `translations of ours loaded before init` |
+| `admin-visual.spec.ts` | `style="color:red"` on the replace screen's `<h1>` | the `toHaveScreenshot` comparison, 324 pixels different against a limit of 100 |
+
+The visual limit is an absolute 100 pixels (`maxDiffPixels`). It was a 1% ratio of the whole screen, and the red heading passed under it, so the spec could not fail on a small change.
+
 Run it with the rest of the e2e suite: `bin/check --full`.
