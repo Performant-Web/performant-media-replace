@@ -69,4 +69,43 @@ test.describe( 'Restore and discard', () => {
 
 		await requestUtils.deleteMedia( media.id );
 	} );
+
+	test( 'a failed discard that removed the previous file drops its buttons and line', async ( { admin, page, requestUtils } ) => {
+		const media = await requestUtils.uploadMedia( path.join( fixtures, 'photo-3x2.jpg' ) );
+		await admin.visitAdminPage( 'upload.php', 'mode=list' );
+		const row = page.locator( `#post-${ media.id }` );
+		await row.hover();
+		await row.getByRole( 'link', { name: 'Replace file' } ).click();
+		await page.locator( '#perfreplace-file' ).setInputFiles( path.join( fixtures, 'photo-4x3.jpg' ) );
+		await page.getByRole( 'button', { name: 'Replace', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Confirm replace' } ).click();
+		await expect( page.getByRole( 'heading', { name: 'Replaced' } ) ).toBeVisible();
+		await expect( page.locator( '.perfreplace-previous' ) ).toBeVisible();
+
+		const message = 'The previous file could not be deleted. Check that the uploads folder is writable, then try again.';
+		await page.route( '**/attachments/*/discard*', ( route ) =>
+			route.fulfill( {
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify( { code: 'perfreplace_discard_failed', message, data: { status: 500 } } ),
+			} )
+		);
+		// The file is gone after the failed delete: the status now reports no previous file.
+		await page.route( '**/attachments/*/status*', ( route ) =>
+			route.fulfill( {
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify( { previous: null } ),
+			} )
+		);
+
+		await page.getByRole( 'button', { name: 'Discard previous file' } ).click();
+		await page.getByRole( 'button', { name: 'Delete previous file' } ).click();
+		await expect( page.getByText( message ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'Restore previous file' } ) ).toHaveCount( 0 );
+		await expect( page.getByRole( 'button', { name: 'Discard previous file' } ) ).toHaveCount( 0 );
+		await expect( page.locator( '.perfreplace-previous' ) ).toHaveCount( 0 );
+
+		await requestUtils.deleteMedia( media.id );
+	} );
 } );

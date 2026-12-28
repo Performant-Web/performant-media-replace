@@ -203,9 +203,8 @@
 				wp.apiFetch( { path: cfg.route + '/status' } ).then(
 					function ( status ) {
 						setBusy( false );
-						if ( status.previous ) {
-							updatePrevious( status.previous );
-						}
+						// A null previous means the delete removed the file: drop its buttons too.
+						updatePrevious( status.previous || null );
 					},
 					function () {
 						setBusy( false );
