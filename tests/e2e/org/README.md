@@ -11,13 +11,11 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `security.spec.ts` | every entry point of ours refuses anonymous users, subscribers and missing or wrong nonces | present; no entry point yet, and a new one fails the spec until it is added |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
-| `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | with the first screen |
-| `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | with the first screen |
-| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | with the first screen |
-| `no-email.spec.ts` | no `wp_mail()` call SPEC does not name | with the first setting |
-| `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release |
-
-The specs "with the first screen" are in the pilot plugins, ready to copy: [Activity Log's `tests/e2e/org/`](https://github.com/Performant-Web/performant-activity-log/tree/main/tests/e2e/org).
+| `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | present |
+| `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | present |
+| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present |
+| `no-email.spec.ts` | no `wp_mail()` call SPEC does not name | present |
+| `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release; not applicable to 0.1.0 (no earlier version), due with the release after it |
 
 The test-only fixtures in `tests/e2e/fixtures/` are copied into the tests site's `mu-plugins` by the spec that needs them, and removed after it. `no-outbound.spec.ts`, `autoload.spec.ts` and `lifecycle.spec.ts` share the main flow in `tests/e2e/utils/main-flow.ts`.
 

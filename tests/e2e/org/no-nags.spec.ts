@@ -16,6 +16,10 @@ async function oursOnScreen( page: Page ): Promise< string[] > {
 		const found: string[] = [];
 		const describe = ( el: Element ) => `<${ el.tagName.toLowerCase() } id="${ el.id }" class="${ el.getAttribute( 'class' ) ?? '' }">`;
 		for ( const el of Array.from( document.querySelectorAll( '[data-perfreplace-notice], [id*="perfreplace"], [class*="perfreplace"]' ) ) ) {
+			// The "Replace file" link in a Media list row is one of the three links SPEC §9 names.
+			if ( el.classList.contains( 'perfreplace_replace' ) ) {
+				continue;
+			}
 			found.push( `element of ours: ${ describe( el ) }` );
 		}
 		// WordPress's own update notice in our Plugins row isn't ours.
