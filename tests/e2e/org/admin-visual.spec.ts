@@ -10,7 +10,7 @@ import { newJpeg, openFromList, replaceOnce, stagePreview } from '../utils/repla
 // Right-to-left without a language pack: tests/e2e/fixtures/rtl.php, copied into mu-plugins, turns the
 // locale rtl while the option perfreplace_e2e_rtl is 1.
 const MU_PLUGIN = 'wp-content/mu-plugins/perfreplace-e2e-rtl.php';
-const SHOT = { maxDiffPixelRatio: 0.01, threshold: 0.05, animations: 'disabled' } as const;
+const SHOT = { maxDiffPixels: 100, threshold: 0.05, animations: 'disabled' } as const;
 
 function option( name: string ): string {
 	return testsCli( `wp option get ${ name } 2>/dev/null || true` ).trim();
