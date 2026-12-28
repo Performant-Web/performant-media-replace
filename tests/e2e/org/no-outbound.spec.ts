@@ -8,6 +8,7 @@ import { mainFlow, setPluginStatus } from '../utils/main-flow';
 // allowed. The test-only mu-plugin tests/e2e/fixtures/outbound-logger.php notes every
 // pre_http_request with its call stack. On the front end, the browser asks no other host with the
 // plugin active than it does with the plugin inactive.
+const MISSING = '/?p=999999999';
 const OURS = 'plugins/performant-media-replace/';
 
 test.describe( 'Org pain suite: no outbound requests', () => {
@@ -19,7 +20,7 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		const post = await requestUtils.createPost( { title: 'No outbound post', content: 'Read.', status: 'publish' } );
 		postId = post.id;
-		frontEnd = [ '/', new URL( post.link ).pathname + new URL( post.link ).search, '/?p=999999999' ];
+		frontEnd = [ '/', new URL( post.link ).pathname + new URL( post.link ).search, MISSING ];
 		outboundLogger( 'on' );
 	} );
 
@@ -59,7 +60,14 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 				}
 			} );
 			for ( const path of frontEnd ) {
-				await page.goto( path, { waitUntil: 'load' } );
+				try {
+					await page.goto( path, { waitUntil: 'load' } );
+				} catch ( error ) {
+					// A 404 page is a page visitors get; Chromium reports its status as a navigation error.
+					if ( path !== MISSING ) {
+						throw error;
+					}
+				}
 			}
 			await visitor.close();
 			return found;

@@ -161,10 +161,8 @@ final class EdgeFilesTest extends SwapperTestCase {
 
 	private function remove_dir( string $dir ): void {
 		$this->assertDirectoryExists( $dir );
-		foreach ( (array) glob( $dir . '/{,.}*', GLOB_BRACE ) as $item ) {
-			if ( in_array( basename( $item ), array( '.', '..' ), true ) ) {
-				continue;
-			}
+		foreach ( array_diff( (array) scandir( $dir ), array( '.', '..' ) ) as $name ) {
+			$item = $dir . '/' . $name;
 			if ( is_dir( $item ) ) {
 				$this->remove_dir( $item );
 			} else {
