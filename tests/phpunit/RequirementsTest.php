@@ -47,6 +47,22 @@ class RequirementsTest extends WP_UnitTestCase {
 		$this->assertFalse( Requirements::are_met( '8.3.0', '6.7.2' ) );
 	}
 
+	public function test_notice_shows_on_the_plugins_screen_when_a_floor_is_unmet() {
+		$html = Requirements::notice_html( 'plugins', '7.4.33', '6.8' );
+		$this->assertStringContainsString( 'data-perfreplace-notice', $html );
+		$this->assertStringContainsString( 'needs PHP 8.0', $html );
+	}
+
+	public function test_notice_is_silent_on_other_admin_screens() {
+		foreach ( array( 'dashboard', 'upload', 'attachment' ) as $screen_id ) {
+			$this->assertSame( '', Requirements::notice_html( $screen_id, '7.4.33', '6.5' ), $screen_id );
+		}
+	}
+
+	public function test_notice_is_silent_when_every_floor_is_met() {
+		$this->assertSame( '', Requirements::notice_html( 'plugins', '8.3.0', '6.8' ) );
+	}
+
 	public function test_plugin_header_matches_the_minimums() {
 		$data = get_plugin_data( PERFREPLACE_FILE, false, false );
 		$this->assertSame( Requirements::MIN_PHP, $data['RequiresPHP'] );
