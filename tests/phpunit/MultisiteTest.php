@@ -76,6 +76,30 @@ class MultisiteTest extends SwapperTestCase {
 		update_post_meta( $id, Journal::META_KEY, $journal );
 	}
 
+	/**
+	 * An attachment on the current site that takes the given ID. Each site numbers its own posts,
+	 * so a subsite attachment only shares the main site's ID when it is asked for explicitly.
+	 *
+	 * @param int $id Wanted attachment ID.
+	 */
+	private function attachment_with_id( int $id ): int {
+		$upload = wp_upload_bits( 'photo-' . wp_generate_password( 6, false ) . '.jpg', null, (string) file_get_contents( $this->jpeg( 800, 600 ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A temp file we made.
+		$this->assertFalse( $upload['error'], 'Precondition: the test photo is stored.' );
+		$new = wp_insert_attachment(
+			array(
+				'import_id'      => $id,
+				'post_mime_type' => 'image/jpeg',
+				'post_title'     => 'photo',
+				'post_status'    => 'inherit',
+			),
+			$upload['file']
+		);
+		$this->assertIsInt( $new );
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		wp_update_attachment_metadata( $new, wp_generate_attachment_metadata( $new, $upload['file'] ) );
+		return $new;
+	}
+
 	public function test_replace_on_a_subsite_stays_in_its_own_uploads(): void {
 		$main_basedir = wp_get_upload_dir()['basedir'];
 		$blog         = $this->subsite();
@@ -165,7 +189,8 @@ class MultisiteTest extends SwapperTestCase {
 
 		$blog = $this->subsite();
 		switch_to_blog( $blog );
-		$sub = $this->attachment();
+		$sub = $this->attachment_with_id( $main );
+		$this->assertSame( $main, $sub, 'Precondition: the subsite attachment has the main site\'s ID, so a leak into the main site would show.' );
 		$this->assertNotWPError( Swapper::replace( $sub, $this->staged( 1000, 750 ), false ) );
 		$this->assertNotWPError( Restorer::restore( $sub ) );
 		$name = wp_basename( Store::get( $sub )['attached_file'] );
