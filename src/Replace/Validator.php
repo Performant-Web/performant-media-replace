@@ -110,8 +110,8 @@ final class Validator {
 		if ( function_exists( 'finfo_open' ) && is_readable( $tmp_path ) ) {
 			$finfo = finfo_open( FILEINFO_MIME_TYPE );
 			if ( $finfo ) {
+				// No finfo_close(): deprecated in PHP 8.5; the object is freed when it goes out of scope.
 				$detected = finfo_file( $finfo, $tmp_path );
-				finfo_close( $finfo );
 				return 'image/svg+xml' === $detected;
 			}
 		}
