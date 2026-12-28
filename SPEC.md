@@ -34,7 +34,7 @@ Titles from the 1★ and 2★ review lists of the closest competitor, read 2026-
 
 | # | Pain (their words) | Source links | Our answer |
 | --- | --- | --- | --- |
-| P1 | The original is lost: "Causing data loss!!!" | [reviews, 1★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=1), [2★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=2) | The old file is kept until the new one is stored and its sizes are made; an interrupted replace is rolled back; the previous file stays restorable (F3, F4, F5; Must never 1, 2) |
+| P1 | The original is lost: "Causing data loss!!!" | [reviews, 1★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=1), [2★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=2) | The original is moved aside inside a journalled swap, never removed or overwritten (§9 steps 3 to 5); an interrupted replace is rolled back; the previous file stays restorable (F3, F4, F5; Must never 1, 2) |
 | P2 | Weight nobody asked for: "Uninstalling this plugin due to new AI features", "Lightweight idea got turned into bloat", "Stop Adding Process Time" | same lists | No AI, no outside service, nothing on the front end; one job (§6, §10, §13) |
 | P3 | Notices in the dashboard: "PUTS SPAM IN YOUR DASHBOARD – BEWARE" | same lists | No notice, banner or widget outside our own screen (Must never 7) |
 | P4 | It breaks with themes and builders: "Has major Bricks Builder integration issue", "Warning: Do not use this plugin with Themeco's X or X Pro", "Crashes Website" | same lists | The address does not change, so no page content is read or rewritten; builders keep working with the same URL (Must never 4) |
@@ -150,7 +150,7 @@ What v0.1 does, all of it free.
    - [ ] Given an attachment with a previous file is deleted with `wp_delete_attachment`, then its previous-file folder and the extra files recorded in F3 are deleted too.
    - [ ] Given a user without `edit_post` on the attachment, then the restore and discard routes refuse the request.
 5. **F5 An interrupted replace never loses the original.**
-   - [ ] Given a replace stops after the original was moved to the previous-file folder and before the new metadata was saved (simulated by a fatal error between steps), when the next admin request or the daily event runs, then the original and its metadata are put back, the journal is removed, and the attachment's screen says "The last replace did not finish. The original was put back."
+   - [ ] Given a replace stops after the original was moved to the previous-file folder and before the new metadata was saved (simulated by a fatal error between steps), when that attachment's replace screen is opened and the replace has made no progress for 10 minutes, or when the daily event runs and it has made none for an hour, then the original and its metadata are put back, the journal is removed, and the attachment's screen says "The last replace did not finish. The original was put back."
    - [ ] Given any step of the swap fails (a file cannot be moved, metadata generation returns an error), then the swap rolls back at once, the original is unchanged at its address, and the screen shows the step and the cause.
    - [ ] Given the uploads folder is not writable, then the replace is refused before any file is moved.
 6. **F6 Caches and other plugins are told.**
@@ -263,12 +263,12 @@ No custom table. No personal data (no user ID is stored).
 | P1, F3 | PHPUnit `SwapperTest` | The file at the old path is the new one; sizes and metadata match; the previous folder holds the old original and sizes |
 | P1, F5 | PHPUnit `RecoveryTest` (a failure injected after each step) | After every injected failure, the original's bytes (a hash) and metadata are back at the old path |
 | P1, F4 | PHPUnit `RestorerTest`; Playwright `restore.spec` | Restore brings the old bytes back and keeps the replaced file as previous; discard needs the name |
-| P2, Must never 8 | PHPUnit `FrontendBudgetTest`; the outbound-request logger (C14) | No asset or query on a front-end page; no outside request during any flow |
-| P3, Must never 7 | Playwright `no-notices.spec` | Dashboard, Plugins and Media screens show nothing of ours except the links |
+| P2, Must never 8 | The `bin/check` query-budget step (§10); the outbound-request logger (C14) | No asset or query on a front-end page; no outside request during any flow |
+| P3, Must never 7 | Playwright `tests/e2e/org/no-nags.spec.ts` | Dashboard, Plugins and Media screens show nothing of ours except the links |
 | P4, Must never 4 | PHPUnit `ContentUntouchedTest` | Every post, meta and option outside the attachment is byte-identical before and after a replace |
 | P5, F3 | PHPUnit `SizesTest` | `-scaled` and old size names still resolve to the new image when the threshold or shape changes |
 | P5, F6 | PHPUnit `NotifierTest` | Core caches cleared; a fake supported cache's purge called once; the action fired with both metadata |
-| P6, F5 | PHPUnit `JournalTest` | An old journal is found and recovered by the next admin request and by the daily event |
+| P6, F5 | PHPUnit `JournalTest` | An old journal is recovered when its attachment's replace screen is opened after 10 minutes without progress, and by the daily event after an hour |
 | F1 | PHPUnit `LinksTest`; Playwright `replace.spec` | Links only for users who may replace; the direct URL refused otherwise |
 | F2, Must never 3, 5, 6 | PHPUnit `ValidatorTest` | Different type, SVG, too large, missing local file and the veto filter are refused with their messages; others' copies are listed, never changed |
 | F2 | Playwright `preview.spec` | Side by side preview, aspect warning |
