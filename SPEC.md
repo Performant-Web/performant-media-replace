@@ -36,7 +36,7 @@ Titles from the 1★ and 2★ review lists of the closest competitor, read 2026-
 | --- | --- | --- | --- |
 | P1 | The original is lost: "Causing data loss!!!" | [reviews, 1★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=1), [2★](https://wordpress.org/support/plugin/enable-media-replace/reviews/?filter=2) | The original is moved aside inside a journalled swap, never removed or overwritten (§9 steps 3 to 5); an interrupted replace is rolled back; the previous file stays restorable (F3, F4, F5; Must never 1, 2) |
 | P2 | Weight nobody asked for: "Uninstalling this plugin due to new AI features", "Lightweight idea got turned into bloat", "Stop Adding Process Time" | same lists | No AI, no outside service, nothing on the front end; one job (§6, §10, §13) |
-| P3 | Notices in the dashboard: "PUTS SPAM IN YOUR DASHBOARD – BEWARE" | same lists | No notice, banner or widget outside our own screen (Must never 7) |
+| P3 | Notices in the dashboard: "PUTS SPAM IN YOUR DASHBOARD – BEWARE" | same lists | No notice, banner or widget outside our own screen (Must never 7); the one exception is the requirements notice on the Plugins screen, shown only while the site is below the minimum versions |
 | P4 | It breaks with themes and builders: "Has major Bricks Builder integration issue", "Warning: Do not use this plugin with Themeco's X or X Pro", "Crashes Website" | same lists | The address does not change, so no page content is read or rewritten; builders keep working with the same URL (Must never 4) |
 | P5 | The new file does not show: browsers, page caches and CDNs keep the old one at the same address; thumbnails stay old | Reasoning from how caching works, not a quoted review (research, "What it takes") | Sizes rebuilt; known page caches cleared through their documented functions; the result screen says plainly that a CDN needs its own purge (F3, F6) |
 | P6 | A large file times out midway | Reasoning, not a quoted review (research, "What could go wrong") | The swap is journalled; an interrupted one is rolled back on the next request (F5) |
@@ -52,7 +52,7 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 | [Media Library Assistant](https://wordpress.org/plugins/media-library-assistant/) | 70,000+ | 2026-12-17 | 96/100 (202) | A large media manager | Replace is one feature among many |
 | [Media Library Organizer](https://wordpress.org/plugins/media-library-organizer/) | 20,000+ | 2026-12-15 | 94/100 (150) | Organises the library | Not a replace tool first |
 
-**Our angle in one sentence:** the replace and nothing else, with the original always recoverable, no outside service and no notices.
+**Our angle in one sentence:** the replace and nothing else, with the original always recoverable, no outside service and no notices while the site can run it.
 
 **Parity with the closest competitor's free version** (Enable Media Replace 5.0.1, read on 2026-12-27 from its WordPress.org package, installed in the dev stack and not activated; §15 item 1). Its paid tier was not read, so no row says what is paid. Rows marked **decide** are for the planner to file.
 
@@ -94,7 +94,7 @@ On top of STANDARDS §1. The category's norm is a replace that also offers a new
 4. **Change the file's address, rename it, or edit any post content, meta or option outside the attachment's own** (F3).
 5. **Touch files we did not make:** other plugins' WebP or AVIF copies, offloaded copies, or anything outside the attachment's folder and ours. They are listed, not changed (F2, F6; STANDARDS N9).
 6. **Replace a file whose local copy is missing** (offloaded media): refused with the cause (F2).
-7. **Show anything outside our own screen and the three links to it:** no notice, banner, dashboard widget or admin-bar item.
+7. **Show anything outside our own screen and the three links to it:** no notice, banner, dashboard widget or admin-bar item. The one exception is the requirements notice on the Plugins screen, shown only when the site is below the minimum versions in the header table (WordPress and PHP), so the user learns why the plugin is inactive.
 8. **Load on a normal page, or call outside the site** (§10, §13).
 
 ## 7. Scope

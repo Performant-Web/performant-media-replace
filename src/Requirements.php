@@ -56,12 +56,28 @@ final class Requirements {
 	 */
 	public static function render_notice() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || 'plugins' !== $screen->id ) {
-			return;
+		$html   = self::notice_html( $screen ? $screen->id : '', PHP_VERSION, get_bloginfo( 'version' ) );
+		// The markup is built from esc_html() output; nothing user-supplied reaches it unescaped.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * Markup for the unmet requirements, or an empty string when nothing is unmet or the screen is not Plugins.
+	 *
+	 * @param string $screen_id   Current admin screen ID.
+	 * @param string $php_version Running PHP version.
+	 * @param string $wp_version  Running WordPress version.
+	 * @return string
+	 */
+	public static function notice_html( $screen_id, $php_version, $wp_version ) {
+		if ( 'plugins' !== $screen_id ) {
+			return '';
 		}
-		foreach ( self::unmet( PHP_VERSION, get_bloginfo( 'version' ) ) as $message ) {
-			printf( '<div class="notice notice-error" data-perfreplace-notice><p>%s</p></div>', esc_html( $message ) );
+		$html = '';
+		foreach ( self::unmet( $php_version, $wp_version ) as $message ) {
+			$html .= sprintf( '<div class="notice notice-error" data-perfreplace-notice><p>%s</p></div>', esc_html( $message ) );
 		}
+		return $html;
 	}
 
 	/**
