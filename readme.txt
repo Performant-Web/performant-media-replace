@@ -67,6 +67,7 @@ None. It makes no requests to other sites, sends no telemetry, and stores no per
 
 = 0.1.0 =
 * Initial release.
+* A replace or a restore now sets the file's modified date; its upload date and address stay the same.
 * "Copy diagnostics" at the foot of the replace screen, and a Performant Media Replace section in Site Health → Info: versions, image editor, big-image threshold, page caches found and the previous-file count and size. No file names; nothing is sent anywhere.
 * Deleting the plugin removes its previous files, staged uploads, records, options and daily scheduled task on every site, after putting back any replace that did not finish. The current files, their sizes and the old thumbnail names pages use stay. Tick "Keep previous files and records when the plugin is deleted" at the foot of the replace screen to keep them.
 * A "Replace file" link in the Media list, the grid's details and the attachment edit screen, for users who may replace that file.

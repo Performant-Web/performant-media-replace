@@ -327,6 +327,27 @@ final class Swapper {
 			)
 		);
 		Journal::finish( $id );
+		self::touch_modified( $id );
+	}
+
+	/**
+	 * Set the modified date to now, so the Media Library, sitemaps and caches see the swap. Runs after the journal
+	 * is gone, so a rollback never has to put an old date back. Only the two modified columns are written, and a
+	 * failure here does not undo the swap: the file is already in place.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function touch_modified( int $id ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- wp_update_post() would run save hooks and other plugins' code.
+		$wpdb->update(
+			$wpdb->posts,
+			array(
+				'post_modified'     => current_time( 'mysql' ),
+				'post_modified_gmt' => current_time( 'mysql', true ),
+			),
+			array( 'ID' => $id )
+		);
 	}
 
 	/**
