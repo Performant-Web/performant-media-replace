@@ -7,7 +7,7 @@
 | Slug | `performant-media-replace` (free on WordPress.org: yes, the plugin URL redirected to search, checked 2026-12-25) |
 | Status | draft |
 | Category | site-health-performance |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-30 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-media-replace.md` (figures of 2026-12-25) |
 | Prefix | `perfreplace_` (options, hooks, meta; meta keys `_perfreplace_*`); REST `performant-media-replace/v1`; namespace `Performant\MediaReplace`; folder `uploads/performant-media-replace/` |
@@ -67,7 +67,8 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 | "Replace" links in the media list row, the grid modal and the edit screen | **v0.1** | F1 |
 | Offloaded media, or one without a local copy: refused with the reason | **v0.1** | F2 (Must never 6) |
 | A different file type is accepted with a warning that it "can lead to unexpected issues" | **not doing**: the address carries the extension | §6 (Must never 3), §7 |
-| Choose the date of the replace: now, keep the original, or a custom date | **decide**: it sets the post date and modified date; SPEC does not say which date a replace writes | — |
+| Choose the date of the replace: now, keep the original, or a custom date | **not doing**: one date rule and no choice on the screen (design-guidance 13). The post date stays the upload date, which names the `YYYY/MM` folder the address depends on | §7 |
+| The modified date of the attachment (not offered as a choice) | **v0.3**, banked: a successful replace or restore sets `post_modified` and `post_modified_gmt` to the time of the swap, so the Media Library, sitemaps and caches see the change (§9 step 7); the post date is not changed | §9 |
 | Upsell box on the replace screen offering to install and activate other ShortPixel plugins | **decide**: promotes other plugins and installs them from WordPress.org; SPEC is silent | — |
 | Remote notices from the ShortPixel API, shown as admin notices on the media screens | **not doing**: an outside call and notices outside our screen | §6 (Must never 7, 8), §13 |
 | "Replaced thumbnails" box and "replaced on" date on the attachment edit screen | **not doing**: shows things outside our screen | §6 (Must never 7) |
@@ -114,6 +115,7 @@ What v0.1 does, all of it free.
 **Not doing (v1), and why:**
 - **A new file name with links updated in content:** rewriting content is where the others break on builders (P4).
 - **A different file type** (JPEG to PNG, PDF to DOCX): the address carries the extension, so it would change.
+- **A choice of the replace date** (now, keep the original, or custom): one rule is enough; the post date stays the upload date (§4).
 - **SVG:** an SVG can carry scripts; until sanitising is settled, never.
 - **More than one previous version, bulk replace from a zip, replace from a URL.** Later at most.
 - **Purging a CDN or changing other plugins' copies:** we fire `perfreplace_replaced` for them (§9) and say so on the result screen.
@@ -190,7 +192,7 @@ What v0.1 does, all of it free.
 4. Move the staged file to the original's path.
 5. Generate and save the new metadata (step 9's component). Keep the attachment's `_wp_attached_file` the same path as before (the `-scaled` name when it had one).
 6. Write old names (component 10) where the new metadata does not reuse them.
-7. Save the previous-file record; delete the older previous folder if the owner confirmed it (F3); remove the journal.
+7. Save the previous-file record; delete the older previous folder if the owner confirmed it (F3); remove the journal. In v0.3 (§4), this step also sets `post_modified` and `post_modified_gmt` on the attachment, for a replace and for a restore; `post_date` is never changed.
 8. Clear caches and fire the action (component 11).
 
 **Data:**
