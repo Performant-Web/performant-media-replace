@@ -49,6 +49,7 @@ class RecoveryTest extends SwapperTestCase {
 			'file'   => get_post_meta( $id, '_wp_attached_file', true ),
 			'backup' => get_post_meta( $id, '_wp_attachment_backup_sizes', true ),
 			'thumb'  => md5_file( dirname( get_attached_file( $id ) ) . '/' . wp_get_attachment_metadata( $id )['sizes']['thumbnail']['file'] ),
+			'dates'  => $this->post_dates( $id ),
 		);
 	}
 

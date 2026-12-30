@@ -30,6 +30,18 @@ final class RestorerTest extends SwapperTestCase {
 		return false === $found ? array() : $found;
 	}
 
+	public function test_restore_sets_the_modified_date_and_keeps_the_upload_date(): void {
+		list( $id ) = $this->replaced();
+		$this->backdate( $id );
+
+		$result = Restorer::restore( $id, false );
+
+		$this->assertIsArray( $result );
+		$dates = $this->post_dates( $id );
+		$this->assertGreaterThanOrEqual( time() - 5, strtotime( $dates['post_modified_gmt'] . ' UTC' ) );
+		$this->assertSame( '2020-01-01 00:00:00', $dates['post_date_gmt'] );
+	}
+
 	public function test_restore_brings_back_and_can_be_undone(): void {
 		list( $id, $path, $a, $b ) = $this->replaced();
 		$fired                     = 0;

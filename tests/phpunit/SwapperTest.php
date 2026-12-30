@@ -45,6 +45,21 @@ class SwapperTest extends SwapperTestCase {
 		$this->assertSame( $thumbh, md5_file( $folder . '/' . $old['sizes']['thumbnail']['file'] ) );
 	}
 
+	public function test_replace_sets_the_modified_date_and_keeps_the_upload_date(): void {
+		$id = $this->attachment();
+		$this->backdate( $id );
+
+		$before = time();
+		$result = Swapper::replace( $id, $this->staged( 1000, 750 ), false );
+
+		$this->assertIsArray( $result );
+		$dates = $this->post_dates( $id );
+		$this->assertGreaterThanOrEqual( $before - 5, strtotime( $dates['post_modified_gmt'] . ' UTC' ) );
+		$this->assertLessThanOrEqual( time() + 5, strtotime( $dates['post_modified_gmt'] . ' UTC' ) );
+		$this->assertSame( '2020-01-01 00:00:00', $dates['post_date'] );
+		$this->assertSame( '2020-01-01 00:00:00', $dates['post_date_gmt'] );
+	}
+
 	public function test_scaled_over_the_threshold_keeps_the_scaled_address(): void {
 		add_filter( 'big_image_size_threshold', static fn() => 1700 );
 		$id     = $this->attachment( 2000, 1500 );
