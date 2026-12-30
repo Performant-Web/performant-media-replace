@@ -69,7 +69,7 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 | A different file type is accepted with a warning that it "can lead to unexpected issues" | **not doing**: the address carries the extension | §6 (Must never 3), §7 |
 | Choose the date of the replace: now, keep the original, or a custom date | **not doing**: one date rule and no choice on the screen (design-guidance 13). The post date stays the upload date, which names the `YYYY/MM` folder the address depends on | §7 |
 | The modified date of the attachment (not offered as a choice) | **v0.3**, banked: a successful replace or restore sets `post_modified` and `post_modified_gmt` to the time of the swap, so the Media Library, sitemaps and caches see the change (§9 step 7); the post date is not changed | §9 |
-| Upsell box on the replace screen offering to install and activate other ShortPixel plugins | **decide**: promotes other plugins and installs them from WordPress.org; SPEC is silent | — |
+| Upsell box on the replace screen offering to install and activate other ShortPixel plugins | **not doing**: promotes and installs other plugins from our screen; no ads in the admin | §6 (Must never 7, 8), design-guidance 6 |
 | Remote notices from the ShortPixel API, shown as admin notices on the media screens | **not doing**: an outside call and notices outside our screen | §6 (Must never 7, 8), §13 |
 | "Replaced thumbnails" box and "replaced on" date on the attachment edit screen | **not doing**: shows things outside our screen | §6 (Must never 7) |
 | Bulk Enhance page, and the Media Library filter for it: AI actions on many images | **not doing**: no AI and no outside service | §6 |
