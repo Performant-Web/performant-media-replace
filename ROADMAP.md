@@ -6,4 +6,6 @@
 
 **Next:** feedback from the first users, then the **later** rows of the parity table, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
 
+**Decided (#103):** replace from a URL is not doing (SPEC §7, §13). More than one previous version and bulk replace from a zip are Pro candidates, not free v0.2; neither is built in v0.1 or v0.3.
+
 **Banked: v0.3** (`priority:3`, factory#1218): the attachment's modified date on a replace or restore (SPEC §4, §9 step 7). Not in v0.1.

@@ -74,6 +74,9 @@ Read on 2026-12-25 from the WordPress.org plugin API; no plugin was installed.
 | "Replaced thumbnails" box and "replaced on" date on the attachment edit screen | **not doing**: shows things outside our screen | §6 (Must never 7) |
 | Bulk Enhance page, and the Media Library filter for it: AI actions on many images | **not doing**: no AI and no outside service | §6 |
 | ShortPixel account and AI credits page | **not doing**: no AI and no outside service | §6 |
+| More than one previous version (not in the free version's read list; the free plugin keeps one) | **Pro candidate**, not free: history and storage at scale; nothing built in v0.1 or v0.3 | §7 |
+| Bulk replace from a zip (not in the free version's read list) | **Pro candidate**, not free: scale work; nothing built in v0.1 or v0.3 | §7 |
+| Replace from a URL (not in the free version's read list) | **not doing**: the site would fetch an outside address | §7, §13 |
 
 ## 5. Search keywords
 
@@ -117,7 +120,9 @@ What v0.1 does, all of it free.
 - **A different file type** (JPEG to PNG, PDF to DOCX): the address carries the extension, so it would change.
 - **A choice of the replace date** (now, keep the original, or custom): one rule is enough; the post date stays the upload date (§4).
 - **SVG:** an SVG can carry scripts; until sanitising is settled, never.
-- **More than one previous version, bulk replace from a zip, replace from a URL.** Later at most.
+- **Replace from a URL: not doing.** It makes the site fetch an outside address (STANDARDS N4; Must never 8, §13 "External requests: none").
+- **More than one previous version: Pro candidate, not free v0.2.** It is history and storage at scale (design-guidance 3), and the one-level restore in F4 already answers P1. Building it would need a `Versions\Store` keyed list in place of the single `_perfreplace_previous` record, and a migration of that meta (a data migration, so the keep list). Nothing is built in v0.1 or v0.3; it waits for first-user feedback.
+- **Bulk replace from a zip: Pro candidate, not free v0.2.** It is scale work (design-guidance 3, 5); the single-file replace ships first. Nothing is built in v0.1 or v0.3.
 - **Purging a CDN or changing other plugins' copies:** we fire `perfreplace_replaced` for them (§9) and say so on the result screen.
 - **A settings page:** none needed (design-guidance 13).
 
