@@ -56,7 +56,6 @@ class PreviewTest extends WP_UnitTestCase {
 		$path = $this->keep( get_temp_dir() . $name );
 		$img  = imagecreatetruecolor( $width, $height );
 		imagejpeg( $img, $path );
-		imagedestroy( $img );
 		return $path;
 	}
 
